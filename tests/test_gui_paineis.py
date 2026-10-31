@@ -275,3 +275,13 @@ def test_tin_precodigo_com_amostra_pnezd(qapp, doc, dados):
     marcados = sorted(c for c, cx in painel.caixas_codigo.items() if cx.isChecked())
     assert marcados == ["BERMA_DIR", "BERMA_ESQ", "EIXO",
                         "LANCIL_DIR", "LANCIL_ESQ"]
+
+
+def test_viewprovider_curvas_importavel_e_tolera_dummy(qapp):
+    from freecad.topografia.gui.vistas import ViewProviderCurvas, aplica_estilo_curvas
+
+    class _V:
+        pass  # sem LineWidth/LineColor
+
+    aplica_estilo_curvas(_V())  # não levanta fora da GUI
+    assert ViewProviderCurvas.getDefaultDisplayMode(None) == "Default"

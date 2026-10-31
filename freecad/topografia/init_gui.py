@@ -78,6 +78,14 @@ class CmdCurvasDeNivel:
         obj = doc.addObject("Part::FeaturePython", "Curvas")
         CurvasDeNivel(obj)
         obj.TIN = Gui.Selection.getSelection()[0]
+        if obj.ViewObject is not None:  # só em GUI
+            from freecad.topografia.gui.vistas import (
+                ViewProviderCurvas,
+                aplica_estilo_curvas,
+            )
+
+            ViewProviderCurvas(obj.ViewObject)
+            aplica_estilo_curvas(obj.ViewObject)
         doc.recompute()
         App.Console.PrintMessage(f"[Topografia] {obj.Resumo}\n")
 
