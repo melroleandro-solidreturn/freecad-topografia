@@ -82,6 +82,35 @@ class CmdCurvasDeNivel:
         App.Console.PrintMessage(f"[Topografia] {obj.Resumo}\n")
 
 
+class CmdEtiquetasCurvas:
+    """Etiquetas de cota paramétricas nas curvas principais."""
+
+    def GetResources(self):
+        return {
+            "MenuText": tr("Contour labels"),
+            "ToolTip": tr("Elevation labels on major contours (parametric, regenerate with the interval)"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "curvas.svg"),
+        }
+
+    def IsActive(self):
+        sel = Gui.Selection.getSelection()
+        return len(sel) == 1 and getattr(
+            getattr(sel[0], "Proxy", None), "Type", "") == "Topografia::CurvasDeNivel"
+
+    def Activated(self):
+        from freecad.topografia.objetos.etiquetas_curvas import EtiquetasCurvas
+
+        curvas = Gui.Selection.getSelection()[0]
+        doc = _doc()
+        obj = doc.addObject("App::FeaturePython", "EtiquetasCurvas")
+        EtiquetasCurvas(obj)
+        obj.Curvas = curvas
+        doc.recompute()
+        App.Console.PrintMessage(
+            f"[Topografia] etiquetas: {len(curvas.Niveis)} "
+            f"{tr('major contours labelled')}\n")
+
+
 class CmdTerraplenagem:
     """Volumes corte/aterro por estações (requer Alinhamento+Perfil do CorridorRoad)."""
 
@@ -149,6 +178,7 @@ class TopografiaWorkbench(Gui.Workbench):
             "Topografia_ImportarLevantamento",
             "Topografia_CriarTIN",
             "Topografia_CurvasDeNivel",
+            "Topografia_EtiquetasCurvas",
             "Topografia_Terraplenagem",
             "Topografia_ExportarLandXML",
         ])
@@ -156,6 +186,7 @@ class TopografiaWorkbench(Gui.Workbench):
             "Topografia_ImportarLevantamento",
             "Topografia_CriarTIN",
             "Topografia_CurvasDeNivel",
+            "Topografia_EtiquetasCurvas",
             "Topografia_Terraplenagem",
             "Topografia_ExportarLandXML",
         ])
@@ -167,6 +198,7 @@ class TopografiaWorkbench(Gui.Workbench):
 Gui.addCommand("Topografia_ImportarLevantamento", CmdImportarLevantamento())
 Gui.addCommand("Topografia_CriarTIN", CmdCriarTIN())
 Gui.addCommand("Topografia_CurvasDeNivel", CmdCurvasDeNivel())
+Gui.addCommand("Topografia_EtiquetasCurvas", CmdEtiquetasCurvas())
 Gui.addCommand("Topografia_Terraplenagem", CmdTerraplenagem())
 Gui.addCommand("Topografia_ExportarLandXML", CmdExportarLandXML())
 Gui.addWorkbench(TopografiaWorkbench())
