@@ -119,6 +119,30 @@ class CmdEtiquetasCurvas:
             f"{tr('major contours labelled')}\n")
 
 
+class CmdFolhaPlanta:
+    """Folha TechDraw A3 com a planta de curvas e legenda de códigos."""
+
+    def GetResources(self):
+        return {
+            "MenuText": tr("Plan sheet (TechDraw)"),
+            "ToolTip": tr("A3 page with the top view of the contours and a code legend"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "curvas.svg"),
+        }
+
+    def IsActive(self):
+        sel = Gui.Selection.getSelection()
+        return len(sel) == 1 and getattr(
+            getattr(sel[0], "Proxy", None), "Type", "") == "Topografia::CurvasDeNivel"
+
+    def Activated(self):
+        from freecad.topografia.gui.folha import cria_folha
+
+        pagina = cria_folha(_doc(), Gui.Selection.getSelection()[0])
+        App.Console.PrintMessage(
+            f"[Topografia] folha: {pagina.Label} "
+            f"({len(pagina.Views)} {tr('views')})\n")
+
+
 class CmdTerraplenagem:
     """Volumes corte/aterro por estações (requer Alinhamento+Perfil do CorridorRoad)."""
 
@@ -187,6 +211,7 @@ class TopografiaWorkbench(Gui.Workbench):
             "Topografia_CriarTIN",
             "Topografia_CurvasDeNivel",
             "Topografia_EtiquetasCurvas",
+            "Topografia_FolhaPlanta",
             "Topografia_Terraplenagem",
             "Topografia_ExportarLandXML",
         ])
@@ -195,6 +220,7 @@ class TopografiaWorkbench(Gui.Workbench):
             "Topografia_CriarTIN",
             "Topografia_CurvasDeNivel",
             "Topografia_EtiquetasCurvas",
+            "Topografia_FolhaPlanta",
             "Topografia_Terraplenagem",
             "Topografia_ExportarLandXML",
         ])
@@ -207,6 +233,7 @@ Gui.addCommand("Topografia_ImportarLevantamento", CmdImportarLevantamento())
 Gui.addCommand("Topografia_CriarTIN", CmdCriarTIN())
 Gui.addCommand("Topografia_CurvasDeNivel", CmdCurvasDeNivel())
 Gui.addCommand("Topografia_EtiquetasCurvas", CmdEtiquetasCurvas())
+Gui.addCommand("Topografia_FolhaPlanta", CmdFolhaPlanta())
 Gui.addCommand("Topografia_Terraplenagem", CmdTerraplenagem())
 Gui.addCommand("Topografia_ExportarLandXML", CmdExportarLandXML())
 Gui.addWorkbench(TopografiaWorkbench())
