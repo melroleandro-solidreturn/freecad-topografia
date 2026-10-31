@@ -125,6 +125,25 @@ def test_importacao_ficheiro_desaparecido_nao_rebenta(qapp, doc, tmp_path):
     assert painel.accept() is False  # nada importável, sem excepção
 
 
+def test_importacao_clique_nos_botoes_add_e_remove(qapp, doc, dados, monkeypatch):
+    """clicked() passa um bool ao slot — reproduz o crash relatado na GUI."""
+    import PySide.QtWidgets as _QW
+
+    class _Dialogo:
+        @staticmethod
+        def getOpenFileNames(*a, **k):
+            return ([_amostra(dados)], "")
+
+    monkeypatch.setattr(_QW, "QFileDialog", _Dialogo)
+    painel = PainelImportacao()
+    painel.botao_adicionar.click()  # emite clicked(False)
+    assert painel.lista.count() == 1
+    assert "89 points" in painel.rotulo_info.text()
+    painel.lista.item(0).setSelected(True)
+    painel.botao_remover.click()
+    assert painel.lista.count() == 0
+
+
 # ------------------------------------------------------------------ painel TIN
 def test_tin_codigos_dos_e_precodigo_por_chaves(qapp, doc, dados):
     lev = _levantamento(doc, dados)

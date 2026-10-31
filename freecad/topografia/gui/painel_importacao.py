@@ -105,7 +105,7 @@ class PainelImportacao(Painel):
 
     def _ligar_sinais(self):
         self.botao_adicionar.clicked.connect(self.adicionar_ficheiros)
-        self.botao_remover.clicked.connect(self.remover_seleccionados)
+        self.botao_remover.clicked.connect(lambda: self.remover_seleccionados())
         # a pré-visualização segue o item CORRENTE (clique simples), não a
         # selecção múltipla (que serve para remover)
         self.lista.currentItemChanged.connect(lambda *_: self._relê())
@@ -115,8 +115,12 @@ class PainelImportacao(Painel):
 
     # ------------------------------------------------------------ ficheiros
     def adicionar_ficheiros(self, caminhos=None):
-        """Adiciona *caminhos* à lista (sem diálogo) ou abre o selector."""
-        if caminhos is None:
+        """Adiciona *caminhos* à lista (sem diálogo) ou abre o selector.
+
+        Aceita ser ligado directamente a ``clicked`` (que envia um bool de
+        estado): qualquer argumento que não seja lista/tuplo abre o diálogo.
+        """
+        if not isinstance(caminhos, (list, tuple)):
             from PySide import QtWidgets
             caminhos, _ = QtWidgets.QFileDialog.getOpenFileNames(
                 None, tr("Survey files (CSV/TXT)"), "",
