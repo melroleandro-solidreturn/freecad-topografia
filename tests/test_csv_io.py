@@ -116,4 +116,5 @@ def test_cabecalho_pnezd_mapeia_nativo(dados):
     assert len(rel.pontos) == 20
     assert rel.mapeamento == {"numero": 0, "y": 1, "x": 2, "z": 3, "codigo": 4}
     assert rel.pontos[0].codigo == "EIXO"
-    assert rel.pontos[9].codigo == "BERMA_ESQ" and rel.pontos[9].y == -1.071
+    assert rel.pontos[9].codigo == "BERMA_ESQ"
+    assert rel.pontos[9].y == 3.854 and rel.pontos[9].x == -1.071
