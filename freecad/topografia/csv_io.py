@@ -17,8 +17,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ALIAS_NUMERO = {"ponto", "num", "numero", "n", "nome", "name", "point", "pt", "id", "mark"}
-ALIAS_CODIGO = {"codigo", "code", "desc", "descricao", "description", "atributo", "attr"}
+ALIAS_NUMERO = {"ponto", "num", "numero", "n", "p", "nome", "name", "point", "pt", "id", "mark"}
+ALIAS_CODIGO = {"codigo", "code", "desc", "d", "descricao", "description", "atributo", "attr"}
 ALIAS_X = {"x", "e", "easting", "este"}
 ALIAS_Y = {"y", "n", "northing", "norte"}
 ALIAS_Z = {"z", "cota", "elev", "elevacao", "elevation", "alt", "altitude", "h", "cotaabs"}

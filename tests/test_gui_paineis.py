@@ -262,3 +262,16 @@ def test_terraplenagem_accept_cria_e_exporta_csv_e_png(qapp, doc, dados, tmp_pat
     assert painel.exportar_grafico(str(f_png)) is True
     assert f_csv.exists() and f_csv.stat().st_size > 0
     assert f_png.exists() and f_png.stat().st_size > 0
+
+
+def test_tin_precodigo_com_amostra_pnezd(qapp, doc, dados):
+    from freecad.topografia.objetos.levantamento import importar
+
+    importar(str(dados / "levantamento_pnezd.csv"), doc)
+    painel = PainelTIN(doc)
+    from PySide import QtCore
+
+    painel.lista.item(0).setCheckState(QtCore.Qt.Checked)
+    marcados = sorted(c for c, cx in painel.caixas_codigo.items() if cx.isChecked())
+    assert marcados == ["BERMA_DIR", "BERMA_ESQ", "EIXO",
+                        "LANCIL_DIR", "LANCIL_ESQ"]
