@@ -7,6 +7,8 @@ evitados passando caminhos explícitos.
 """
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from freecad.topografia.gui.exportar_landxml import (
@@ -50,6 +52,17 @@ def _tin(doc, lev):
 def test_tr_sem_traducao_devolve_a_chave():
     assert tr("Preview") == "Preview"
     assert tr("No file selected") == "No file selected"
+
+
+def test_icones_dos_comandos_e_da_workbench_existem(qapp):
+    import freecad.topografia.init_gui as ig
+
+    for classe in (ig.CmdImportarLevantamento, ig.CmdCriarTIN,
+                   ig.CmdCurvasDeNivel, ig.CmdTerraplenagem,
+                   ig.CmdExportarLandXML):
+        pixmap = classe().GetResources()["Pixmap"]
+        assert os.path.isfile(pixmap), pixmap
+    assert os.path.isfile(ig.TopografiaWorkbench.Icon)
 
 
 # --------------------------------------------------------- painel importação

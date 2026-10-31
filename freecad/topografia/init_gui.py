@@ -25,7 +25,7 @@ class CmdImportarLevantamento:
         return {
             "MenuText": tr("Import survey (CSV)"),
             "ToolTip": tr("Import coded survey points (CSV/TXT); creates a Levantamento object"),
-            "Pixmap": os.path.join(RAIZ, "freecad", "topografia", "resources", "icons", "levantamento.svg"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "levantamento.svg"),
             "Accel": "T,L",
         }
 
@@ -45,7 +45,7 @@ class CmdCriarTIN:
         return {
             "MenuText": tr("Create terrain TIN"),
             "ToolTip": tr("Delaunay triangulation with breaklines by code"),
-            "Pixmap": os.path.join(RAIZ, "freecad", "topografia", "resources", "icons", "tin.svg"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "tin.svg"),
         }
 
     def IsActive(self):
@@ -64,7 +64,7 @@ class CmdCurvasDeNivel:
         return {
             "MenuText": tr("Contour lines"),
             "ToolTip": tr("Parametric major/minor contours over the TIN"),
-            "Pixmap": os.path.join(RAIZ, "freecad", "topografia", "resources", "icons", "curvas.svg"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "curvas.svg"),
         }
 
     def IsActive(self):
@@ -89,7 +89,7 @@ class CmdTerraplenagem:
         return {
             "MenuText": tr("Earthworks (volumes and mass haul)"),
             "ToolTip": tr("Cut/fill by average end area with slope-to-terrain daylight"),
-            "Pixmap": os.path.join(RAIZ, "freecad", "topografia", "resources", "icons", "terras.svg"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "terras.svg"),
         }
 
     def IsActive(self):
@@ -108,7 +108,7 @@ class CmdExportarLandXML:
         return {
             "MenuText": tr("Export LandXML"),
             "ToolTip": tr("TIN surface and/or points as LandXML 1.2 (Civil 3D)"),
-            "Pixmap": os.path.join(RAIZ, "freecad", "topografia", "resources", "icons", "landxml.svg"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "landxml.svg"),
         }
 
     def IsActive(self):
@@ -142,7 +142,7 @@ class TopografiaWorkbench(Gui.Workbench):
 
     MenuText = "Topografia"
     ToolTip = tr("Surveys, breakline TIN, contour lines and earthworks")
-    Icon = os.path.join(RAIZ, "freecad", "topografia", "resources", "icons", "topografia.svg")
+    Icon = os.path.join(RAIZ, "resources", "icons", "topografia.svg")
 
     def Initialize(self):
         self.appendToolbar("Topografia", [
