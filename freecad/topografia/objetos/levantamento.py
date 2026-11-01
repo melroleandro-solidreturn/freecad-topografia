@@ -43,6 +43,15 @@ class Levantamento:
 
         obj.Proxy = self
 
+        # FeaturePython não recebe o modo de visualização por omissão do
+        # ViewProvider dos pontos: o enum de DisplayMode nasce vazio (set
+        # directo falha) — atribuir a LISTA de modos povoa-o e escolhe o
+        # primeiro ("Points"), que é o nativo. Só com GUI.
+        vo = getattr(obj, "ViewObject", None)
+        if vo is not None and vo.DisplayMode in ("", "None", None):
+            vo.DisplayMode = vo.listDisplayModes()
+            vo.PointSize = 4.0
+
     def onChanged(self, obj, prop):
         if prop == "Model":
             self._reconstruir_pontos(obj)

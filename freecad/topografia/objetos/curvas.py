@@ -42,6 +42,13 @@ class CurvasDeNivel:
 
         obj.Proxy = self
 
+        # FeaturePython nasce com o enum de DisplayMode vazio (set directo
+        # falha) — a lista povoa-o e escolhe o primeiro ("Flat Lines"); ver
+        # nota em objetos/levantamento.py
+        vo = getattr(obj, "ViewObject", None)
+        if vo is not None and vo.DisplayMode in ("", "None", None):
+            vo.DisplayMode = vo.listDisplayModes()
+
     def execute(self, obj):
         tin = obj.TIN
         if tin is None or not hasattr(tin, "Mesh") or tin.Mesh.CountFacets == 0:

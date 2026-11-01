@@ -152,7 +152,7 @@ class PainelTIN(Painel):
         import FreeCADGui as Gui
         Gui.Control.closeDialog()
         try:
-            Gui.SendMsgToActiveView("ViewFit")
+            Gui.ActiveDocument.ActiveView.fitAll()  # SendMsgToActiveView deprecado em 26.3
         except Exception:
             pass  # headless: sem vista activa
         return True
