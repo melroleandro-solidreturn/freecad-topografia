@@ -61,12 +61,11 @@ class TIN:
 
         obj.Proxy = self
 
-        # FeaturePython nasce com o enum de DisplayMode vazio (set directo
-        # falha) — a lista povoa-o e escolhe o primeiro ("Shaded"); ver
-        # nota em objetos/levantamento.py
-        vo = getattr(obj, "ViewObject", None)
-        if vo is not None and vo.DisplayMode in ("", "None", None):
-            vo.DisplayMode = vo.listDisplayModes()
+        # FeaturePython: sem ViewObject.Proxy o attach real nunca corre e
+        # nada renderiza — ver gui/vistas.py / objetos/levantamento.py
+        from ..gui.vistas import activa_renderizacao
+
+        activa_renderizacao(obj)
 
     def execute(self, obj):
         t0 = time.time()
