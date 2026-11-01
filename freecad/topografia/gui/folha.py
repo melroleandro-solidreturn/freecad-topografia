@@ -61,6 +61,10 @@ def cria_folha(doc, curvas):
 
     pagina = doc.addObject("TechDraw::DrawPage", "Folha")
     pagina.Label = "Planta de curvas"
+    try:
+        pagina.KeepUpdated = True  # sem isto as vistas não calculam fora da GUI interactiva
+    except Exception:
+        pass
 
     caminho_template = _template_caminho()
     if caminho_template:
@@ -74,8 +78,10 @@ def cria_folha(doc, curvas):
     vista.Direction = App.Vector(0, 0, -1)  # vista de topo
     caixa = curvas.Shape.BoundBox
     if caixa.XLength > 0 and caixa.YLength > 0:
-        escala = min(_AREA_UTIL_MM[0] / (caixa.XLength * 1000.0),
-                     _AREA_UTIL_MM[1] / (caixa.YLength * 1000.0))
+        # BoundBox já está em unidades internas (mm): nada de ×1000
+        escala = min(_AREA_UTIL_MM[0] / caixa.XLength,
+                     _AREA_UTIL_MM[1] / caixa.YLength)
+        vista.ScaleType = "Custom"  # sem isto, Scale é ignorado (fica 1:1)
         vista.Scale = max(round(escala, 6), 1e-6)
     vista.X, vista.Y = 200.0, 140.0
     pagina.addView(vista)
@@ -84,8 +90,34 @@ def cria_folha(doc, curvas):
     legenda.Label = "Legenda de códigos"
     legenda.Text = linhas_legenda(curvas)
     legenda.TextSize = 3.5
-    legenda.X, legenda.Y = 40.0, 285.0
     pagina.addView(legenda)
+    legenda.X, legenda.Y = 45.0, 272.0  # DEPOIS de addView (senão repõe)
+    try:  # escrever a escala no selo do template (campos editáveis ISO)
+        textos = dict(legenda.Document.getObject("Template").EditableTexts)
+        if "Scale" in textos:
+            textos["Scale"] = f"1:{max(round(1.0 / vista.Scale), 1)}"
+            legenda.Document.getObject("Template").EditableTexts = textos
+    except Exception:
+        pass
+
+    # etiquetas de cota (objectos Draft) numa vista própria, se existirem
+    etiquetas = [o for o in doc.Objects
+                 if getattr(getattr(o, "Proxy", None), "Type", "") ==
+                 "Topografia::EtiquetasCurvas" and o.Curvas is curvas]
+    if etiquetas:
+        from ..objetos.etiquetas_curvas import _nome_grupo
+        grupo = doc.getObject(_nome_grupo(etiquetas[0]))
+        if grupo and grupo.Group:
+            try:
+                vista_et = doc.addObject("TechDraw::DrawViewDraft", "VistaEtiquetas")
+                vista_et.Label = "Etiquetas de cota"
+                vista_et.Source = grupo
+                vista_et.ScaleType = "Custom"
+                vista_et.Scale = vista.Scale
+                vista_et.X, vista_et.Y = 200.0, 140.0
+                pagina.addView(vista_et)
+            except Exception:
+                pass  # sem vista de etiquetas; ficam só na cena 3D
 
     doc.recompute()
     return pagina

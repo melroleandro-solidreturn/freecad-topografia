@@ -2,7 +2,6 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="pt-PT">
 <context>
-    <name>Topografia</name>
     <message>
         <source>0 = automatic</source>
         <translation>0 = automático</translation>
@@ -15,7 +14,7 @@
         <source>0 = to the end</source>
         <translation>0 = até ao fim</translation>
     </message>
-    <message>
+    <message><source>A3 page with the top view of the contours and a code legend</source><translation>Página A3 com a vista de topo das curvas e legenda de códigos</translation></message><message>
         <source>Add…</source>
         <translation>Adicionar…</translation>
     </message>
@@ -43,7 +42,7 @@
         <source>Columns (1-based; Auto = detected)</source>
         <translation>Colunas (base-1; Auto = detectado)</translation>
     </message>
-    <message>
+    <message><source>Contour labels</source><translation>Etiquetas de curvas</translation></message><message>
         <source>Contour lines</source>
         <translation>Curvas de nível</translation>
     </message>
@@ -87,7 +86,7 @@
         <source>Elevation</source>
         <translation>Cota</translation>
     </message>
-    <message>
+    <message><source>Elevation labels on major contours (parametric, regenerate with the interval)</source><translation>Etiquetas de cota nas curvas principais (paramétricas, regeneram com o intervalo)</translation></message><message>
         <source>End station:</source>
         <translation>Estação final:</translation>
     </message>
@@ -147,7 +146,7 @@
         <source>Parametric major/minor contours over the TIN</source>
         <translation>Curvas principais/intercalares paramétricas sobre a TIN</translation>
     </message>
-    <message>
+    <message><source>Plan sheet (TechDraw)</source><translation>Folha de planta (TechDraw)</translation></message><message>
         <source>Point</source>
         <translation>Ponto</translation>
     </message>
@@ -239,7 +238,7 @@
         <source>line</source>
         <translation>linha</translation>
     </message>
-    <message>
+    <message><source>major contours labelled</source><translation>curvas principais etiquetadas</translation></message><message>
         <source>mapping</source>
         <translation>mapeamento</translation>
     </message>
@@ -263,5 +262,5 @@
         <source>triangles</source>
         <translation>triângulos</translation>
     </message>
-</context>
+<message><source>views</source><translation>vistas</translation></message></context>
 </TS>

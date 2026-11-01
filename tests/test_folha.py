@@ -53,7 +53,10 @@ def test_folha_estrutura_completa(doc, curvas):
     vista = [v for v in pagina.Views if v.TypeId == "TechDraw::DrawViewPart"][0]
     assert curvas in vista.Source
     assert vista.Direction.z == -1.0     # vista de topo
-    assert 0 < vista.Scale <= 1.0        # 50×50 m não cabe a 1:1 num A3
+    # escala automática preenche a área útil (grelha 50×50 m → ~4,4)
+    assert vista.Scale > 0
+    assert min(340.0 / curvas.Shape.BoundBox.XLength,
+               220.0 / curvas.Shape.BoundBox.YLength) == pytest.approx(vista.Scale)
     legenda = [v for v in pagina.Views
                if v.TypeId == "TechDraw::DrawViewAnnotation"][0]
     assert any("EIXO" in linha for linha in legenda.Text)
