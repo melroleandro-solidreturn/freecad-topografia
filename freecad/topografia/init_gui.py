@@ -164,6 +164,35 @@ class CmdEditarPontos:
         Gui.Control.showDialog(PainelEditarPontos(Gui.Selection.getSelection()[0]))
 
 
+class CmdEtiquetasPontos:
+    """Número, cota e descrição de cada ponto, em layers independentes."""
+
+    def GetResources(self):
+        return {
+            "MenuText": tr("Point labels"),
+            "ToolTip": tr("Number, elevation and code of each point on separate Draft layers (justified, no overlap)"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "levantamento.svg"),
+        }
+
+    def IsActive(self):
+        sel = Gui.Selection.getSelection()
+        return len(sel) == 1 and getattr(
+            getattr(sel[0], "Proxy", None), "Type", "") == "Topografia::Levantamento"
+
+    def Activated(self):
+        from freecad.topografia.objetos.etiquetas_pontos import EtiquetasPontos
+
+        lev = Gui.Selection.getSelection()[0]
+        doc = _doc()
+        obj = doc.addObject("App::FeaturePython", "EtiquetasPontos")
+        EtiquetasPontos(obj)
+        obj.Levantamento = lev
+        doc.recompute()
+        App.Console.PrintMessage(
+            f"[Topografia] etiquetas de pontos: {len(obj.LayerNomes)} "
+            f"{tr('layers created')}\n")
+
+
 class CmdTerraplenagem:
     """Volumes corte/aterro por estações (requer Alinhamento+Perfil do CorridorRoad)."""
 
@@ -233,6 +262,7 @@ class TopografiaWorkbench(Gui.Workbench):
             "Topografia_CriarTIN",
             "Topografia_CurvasDeNivel",
             "Topografia_EtiquetasCurvas",
+            "Topografia_EtiquetasPontos",
             "Topografia_FolhaPlanta",
             "Topografia_Terraplenagem",
             "Topografia_ExportarLandXML",
@@ -243,6 +273,7 @@ class TopografiaWorkbench(Gui.Workbench):
             "Topografia_CriarTIN",
             "Topografia_CurvasDeNivel",
             "Topografia_EtiquetasCurvas",
+            "Topografia_EtiquetasPontos",
             "Topografia_FolhaPlanta",
             "Topografia_Terraplenagem",
             "Topografia_ExportarLandXML",
@@ -257,6 +288,7 @@ Gui.addCommand("Topografia_EditarPontos", CmdEditarPontos())
 Gui.addCommand("Topografia_CriarTIN", CmdCriarTIN())
 Gui.addCommand("Topografia_CurvasDeNivel", CmdCurvasDeNivel())
 Gui.addCommand("Topografia_EtiquetasCurvas", CmdEtiquetasCurvas())
+Gui.addCommand("Topografia_EtiquetasPontos", CmdEtiquetasPontos())
 Gui.addCommand("Topografia_FolhaPlanta", CmdFolhaPlanta())
 Gui.addCommand("Topografia_Terraplenagem", CmdTerraplenagem())
 Gui.addCommand("Topografia_ExportarLandXML", CmdExportarLandXML())
