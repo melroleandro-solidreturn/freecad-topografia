@@ -9,7 +9,7 @@ import FreeCAD as App
 
 from .. import chaves
 from ..i18n import tr
-from . import Painel
+from . import Painel, em_scroll
 
 
 def codigos_dos(levantamentos):
@@ -82,7 +82,7 @@ class PainelTIN(Painel):
 
         raiz.addLayout(topo)
         raiz.addLayout(parametros)
-        return widget
+        return em_scroll(widget)
 
     def _ligar_sinais(self):
         self.lista.itemChanged.connect(lambda _item: self._actualiza_codigos())

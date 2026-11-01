@@ -45,3 +45,15 @@ class Painel:
 
     def isAllowedAlterDocument(self):
         return True
+
+
+def em_scroll(widget):
+    """Envolve *widget* numa QScrollArea — os painéis vivem na área Tasks
+    (acoplada, de largura limitada) e têm de ser navegáveis aí dentro."""
+    from PySide import QtWidgets
+
+    scroll = QtWidgets.QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+    scroll.setWidget(widget)
+    return scroll

@@ -9,7 +9,7 @@ As exportações chamam as funções já existentes do módulo de objectos.
 import FreeCAD as App
 
 from ..i18n import tr
-from . import Painel
+from . import Painel, em_scroll
 
 
 def e_tin(obj):
@@ -115,7 +115,7 @@ class PainelTerraplenagem(Painel):
             for combo in (self.combo_tin, self.combo_alinhamento,
                           self.combo_perfil, self.botao_criar):
                 combo.setEnabled(False)
-        return widget
+        return em_scroll(widget)
 
     def _povoar_combos(self):
         from PySide import QtCore

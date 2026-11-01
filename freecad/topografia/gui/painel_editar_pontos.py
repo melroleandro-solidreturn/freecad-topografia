@@ -9,7 +9,7 @@ verificado na consola); a TIN/curvas a jusante recomputam por si.
 import FreeCAD as App
 
 from ..i18n import tr
-from . import Painel
+from . import Painel, em_scroll
 
 _COLUNAS = ("Numero", "Codigo", "E", "N", "Z")
 
@@ -60,7 +60,7 @@ class PainelEditarPontos(Painel):
         raiz.addLayout(topo)
         raiz.addWidget(self.tabela)
         raiz.addLayout(rodape)
-        return widget
+        return em_scroll(widget)
 
     def _ligar_sinais(self):
         self.campo_filtro.textChanged.connect(lambda *_: self._carregar())
