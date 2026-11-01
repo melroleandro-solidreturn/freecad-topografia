@@ -63,9 +63,13 @@ código/coordenadas, apagar, adicionar) que grava sobre o modelo completo
 `P,N,E,Z,D` são reconhecidos nativamente; `BERMA*`/`LANCIL*` entram como
 breaklines pelas chaves de descrição. Novidades de visualização:
 **Etiquetas de curvas** (cotas paramétricas nas curvas principais,
-idempotentes) e **Folha de planta (TechDraw)** — página A3 ISO com vista
-de topo automática, etiquetas de cota e legenda de códigos por grupo
-(PDF exportável).
+idempotentes), **Etiquetas de pontos** (número centrado abaixo, cota à
+esquerda justificada à direita e código à direita justificado à
+esquerda — **três layers Draft independentes** com toggle próprio e
+marcadores; âmbito por códigos) e **Folha de planta (TechDraw)** —
+página A3 ISO com vista de topo automática, etiquetas e legenda de
+códigos por grupo (PDF exportável; os layers de pontos entram como
+vistas Draft).
 
 ## Testes
 
@@ -73,7 +77,7 @@ Correr dentro do FreeCADCmd (build 26.3-dev deste clone):
 
 ```bash
 /mnt/hypatia/FreeCAD/build/debug/bin/FreeCADCmd tests/run_all.py
-# 72 passed: csv_io, chaves, triangulação, objectos, curvas, terraplenagem,
+# 81 passed: csv_io, chaves, triangulação, objectos, curvas, terraplenagem,
 #            LandXML round-trip, handoff CorridorRoad, painéis da GUI,
 #            etiquetas de curvas, folha TechDraw e editor de pontos
 ```
