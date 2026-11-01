@@ -143,6 +143,27 @@ class CmdFolhaPlanta:
             f"({len(pagina.Views)} {tr('views')})\n")
 
 
+class CmdEditarPontos:
+    """Tabela editável dos pontos de um Levantamento."""
+
+    def GetResources(self):
+        return {
+            "MenuText": tr("Edit points"),
+            "ToolTip": tr("Filter, inspect and edit survey points (code, coordinates)"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "levantamento.svg"),
+        }
+
+    def IsActive(self):
+        sel = Gui.Selection.getSelection()
+        return len(sel) == 1 and getattr(
+            getattr(sel[0], "Proxy", None), "Type", "") == "Topografia::Levantamento"
+
+    def Activated(self):
+        from freecad.topografia.gui.painel_editar_pontos import PainelEditarPontos
+
+        Gui.Control.showDialog(PainelEditarPontos(Gui.Selection.getSelection()[0]))
+
+
 class CmdTerraplenagem:
     """Volumes corte/aterro por estações (requer Alinhamento+Perfil do CorridorRoad)."""
 
@@ -208,6 +229,7 @@ class TopografiaWorkbench(Gui.Workbench):
     def Initialize(self):
         self.appendToolbar("Topografia", [
             "Topografia_ImportarLevantamento",
+            "Topografia_EditarPontos",
             "Topografia_CriarTIN",
             "Topografia_CurvasDeNivel",
             "Topografia_EtiquetasCurvas",
@@ -217,6 +239,7 @@ class TopografiaWorkbench(Gui.Workbench):
         ])
         self.appendMenu("Topografia", [
             "Topografia_ImportarLevantamento",
+            "Topografia_EditarPontos",
             "Topografia_CriarTIN",
             "Topografia_CurvasDeNivel",
             "Topografia_EtiquetasCurvas",
@@ -230,6 +253,7 @@ class TopografiaWorkbench(Gui.Workbench):
 
 
 Gui.addCommand("Topografia_ImportarLevantamento", CmdImportarLevantamento())
+Gui.addCommand("Topografia_EditarPontos", CmdEditarPontos())
 Gui.addCommand("Topografia_CriarTIN", CmdCriarTIN())
 Gui.addCommand("Topografia_CurvasDeNivel", CmdCurvasDeNivel())
 Gui.addCommand("Topografia_EtiquetasCurvas", CmdEtiquetasCurvas())

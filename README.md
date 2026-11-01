@@ -56,7 +56,16 @@ sobreponíveis, linhas rejeitadas com motivo ANTES de importar); o de
 TIN pré-marca as breaklines pelas chaves de descrição; o de
 terraplenagem detecta TIN/alinhamento/perfil por varredura do documento
 e exporta CSV e gráfico de mass haul; o export LandXML escreve um
-ficheiro por objecto (sem sobreposições na multi-selecção).
+ficheiro por objecto (sem sobreposições na multi-selecção); o de
+**Editar pontos** dá uma tabela filtrável do levantamento (edição de
+código/coordenadas, apagar, adicionar) que grava sobre o modelo completo
+— linhas fora do filtro nunca são tocadas. Cabeçalhos clássicos
+`P,N,E,Z,D` são reconhecidos nativamente; `BERMA*`/`LANCIL*` entram como
+breaklines pelas chaves de descrição. Novidades de visualização:
+**Etiquetas de curvas** (cotas paramétricas nas curvas principais,
+idempotentes) e **Folha de planta (TechDraw)** — página A3 ISO com vista
+de topo automática, etiquetas de cota e legenda de códigos por grupo
+(PDF exportável).
 
 ## Testes
 
@@ -64,8 +73,9 @@ Correr dentro do FreeCADCmd (build 26.3-dev deste clone):
 
 ```bash
 /mnt/hypatia/FreeCAD/build/debug/bin/FreeCADCmd tests/run_all.py
-# 53 passed: csv_io, chaves, triangulação, objectos, curvas, terraplenagem,
-#            LandXML round-trip, handoff CorridorRoad e painéis da GUI
+# 72 passed: csv_io, chaves, triangulação, objectos, curvas, terraplenagem,
+#            LandXML round-trip, handoff CorridorRoad, painéis da GUI,
+#            etiquetas de curvas, folha TechDraw e editor de pontos
 ```
 
 O teste de handoff (`tests/test_prw_handoff.py`) prova que a TIN deste módulo
@@ -77,6 +87,9 @@ alimenta directamente o `TinSamplingService` do CorridorRoad via `TINSurface`
 - Construção da malha por `addFacet` em loop (~12,5 s para 10k pontos;
   a triangulação pura é 0,34 s) — optimizar com constructor por lista.
 - Breakline = uma polilinha por código (ver convenções acima).
-- GUI G1 concluída (painéis de tarefa, i18n); etiquetas de curvas, cores
-  por chave de descrição e folha TechDraw ficam para a fase G2.
+- Etiquetas de cota só nas curvas principais (uma por nível, no fio mais
+  comprido); cores por ponto e estilos por classe de curva são limitações
+  do FreeCAD (uma cor por objecto; `Points` sem cor por ponto).
+- A folha TechDraw exige a página aberta (double-click) para as vistas
+  calcularem em GUI offscreen; com GL real abre normal.
 - LandXML de saída cobre superfície e pontos (alinhamentos/perfis ficam para o PRW).

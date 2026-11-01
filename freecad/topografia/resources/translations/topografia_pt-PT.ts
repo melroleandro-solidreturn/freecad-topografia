@@ -14,7 +14,7 @@
         <source>0 = to the end</source>
         <translation>0 = até ao fim</translation>
     </message>
-    <message><source>A3 page with the top view of the contours and a code legend</source><translation>Página A3 com a vista de topo das curvas e legenda de códigos</translation></message><message>
+    <message><source>A3 page with the top view of the contours and a code legend</source><translation>Página A3 com a vista de topo das curvas e legenda de códigos</translation></message><message><source>Add point</source><translation>Adicionar ponto</translation></message><message>
         <source>Add…</source>
         <translation>Adicionar…</translation>
     </message>
@@ -26,7 +26,7 @@
         <source>All files</source>
         <translation>Todos os ficheiros</translation>
     </message>
-    <message>
+    <message><source>Apply changes</source><translation>Aplicar alterações</translation></message><message>
         <source>Breaklines (by code)</source>
         <translation>Breaklines (por código)</translation>
     </message>
@@ -70,7 +70,7 @@
         <source>Delaunay triangulation with breaklines by code</source>
         <translation>Triangulação Delaunay com breaklines por código</translation>
     </message>
-    <message>
+    <message><source>Delete selected</source><translation>Apagar seleccionadas</translation></message><message>
         <source>Delimiter:</source>
         <translation>Delimitador:</translation>
     </message>
@@ -82,7 +82,7 @@
         <source>Earthworks (volumes and mass haul)</source>
         <translation>Terraplenagem (volumes e mass haul)</translation>
     </message>
-    <message>
+    <message><source>Edit points</source><translation>Editar pontos</translation></message><message>
         <source>Elevation</source>
         <translation>Cota</translation>
     </message>
@@ -110,7 +110,7 @@
         <source>Files</source>
         <translation>Ficheiros</translation>
     </message>
-    <message>
+    <message><source>Filter (code or number):</source><translation>Filtro (código ou número):</translation></message><message><source>Filter, inspect and edit survey points (code, coordinates)</source><translation>Filtrar, inspecionar e editar pontos de levantamento (código, coordenadas)</translation></message><message>
         <source>Header row:</source>
         <translation>Linha de cabeçalho:</translation>
     </message>
@@ -234,7 +234,7 @@
         <source>decimal</source>
         <translation>decimal</translation>
     </message>
-    <message>
+    <message><source>duplicate number</source><translation>número duplicado</translation></message><message><source>empty number</source><translation>número vazio</translation></message><message>
         <source>line</source>
         <translation>linha</translation>
     </message>
@@ -246,7 +246,7 @@
         <source>no importable points</source>
         <translation>sem pontos importáveis</translation>
     </message>
-    <message>
+    <message><source>non-numeric coordinate</source><translation>coordenada não numérica</translation></message><message>
         <source>not exportable to LandXML</source>
         <translation>não exportável para LandXML</translation>
     </message>
@@ -258,9 +258,9 @@
         <source>rejected rows</source>
         <translation>linhas rejeitadas</translation>
     </message>
-    <message>
+    <message><source>row</source><translation>linha</translation></message><message><source>rows in table</source><translation>linhas na tabela</translation></message><message><source>saved</source><translation>gravado</translation></message><message>
         <source>triangles</source>
         <translation>triângulos</translation>
     </message>
-<message><source>views</source><translation>vistas</translation></message></context>
+<message><source>unsaved changes</source><translation>alterações por gravar</translation></message><message><source>views</source><translation>vistas</translation></message><message><source>warnings in console</source><translation>avisos na consola</translation></message></context>
 </TS>
