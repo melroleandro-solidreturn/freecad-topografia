@@ -119,5 +119,34 @@ def cria_folha(doc, curvas):
             except Exception:
                 pass  # sem vista de etiquetas; ficam só na cena 3D
 
+    # etiquetas de pontos: uma vista Draft por layer, se pertencerem à TIN
+    try:
+        levantamentos_da_tin = {l.Name for l in (curvas.TIN.Levantamentos or [])}
+    except Exception:
+        levantamentos_da_tin = set()
+    for obj in doc.Objects:
+        if getattr(getattr(obj, "Proxy", None), "Type", "") != \
+                "Topografia::EtiquetasPontos":
+            continue
+        if getattr(obj.Levantamento, "Name", "") not in levantamentos_da_tin:
+            continue
+        nomes = dict(getattr(obj, "LayerNomes", {}) or {})
+        for chave, titulo in (("n", "Pontos · nº"), ("c", "Pontos · cota"),
+                              ("d", "Pontos · descrição")):
+            layer = doc.getObject(nomes.get(chave, ""))
+            if layer is None or not layer.Group:
+                continue
+            try:
+                vista_l = doc.addObject("TechDraw::DrawViewDraft",
+                                        f"Vista_{chave}_{obj.Name}")
+                vista_l.Label = titulo
+                vista_l.Source = layer
+                vista_l.ScaleType = "Custom"
+                vista_l.Scale = vista.Scale
+                vista_l.X, vista_l.Y = 200.0, 140.0
+                pagina.addView(vista_l)
+            except Exception:
+                pass  # layer sem vista; fica só na cena 3D
+
     doc.recompute()
     return pagina

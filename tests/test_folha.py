@@ -63,3 +63,43 @@ def test_folha_estrutura_completa(doc, curvas):
     doc.recompute()
     assert all(o.State == ["Up-to-date"] or "Touched" not in o.State
                for o in (pagina, vista, legenda))
+
+
+def test_folha_inclui_as_vistas_dos_layers_de_pontos(doc, dados):
+    from freecad.topografia.objetos.etiquetas_pontos import EtiquetasPontos
+
+    lev = doc.addObject("Points::FeaturePython", "LevFolha")
+    from freecad.topografia.objetos.levantamento import Levantamento
+    Levantamento(lev)
+    modelo, k = {}, 0
+    for i in range(6):
+        for j in range(6):
+            k += 1
+            modelo[str(k)] = {"Numero": str(k), "Codigo": "EIXO" if j == 3 else "DEM",
+                              "E": i * 5.0, "N": j * 5.0, "Z": (i + j) * 0.5}
+    lev.Model = modelo
+    doc.recompute()
+    tin = doc.addObject("Mesh::FeaturePython", "TIN2")
+    TIN(tin)
+    tin.Levantamentos = [lev]
+    doc.recompute()
+    curvas2 = doc.addObject("Part::FeaturePython", "Curvas2")
+    CurvasDeNivel(curvas2)
+    curvas2.TIN = tin
+    doc.recompute()
+    etp = doc.addObject("App::FeaturePython", "EtiquetasPontos")
+    EtiquetasPontos(etp)
+    etp.Levantamento = lev
+    etp.Codigos = []
+    doc.recompute()
+
+    pagina = cria_folha(doc, curvas2)
+    vistas_draft = [v for v in pagina.Views
+                    if v.TypeId == "TechDraw::DrawViewDraft"]
+    titulos = {v.Label for v in vistas_draft}
+    assert "Pontos · nº" in titulos
+    assert "Pontos · cota" in titulos
+    assert "Pontos · descrição" in titulos
+    for v in vistas_draft:
+        assert v.Scale == pytest.approx(
+            [x for x in pagina.Views if x.TypeId == "TechDraw::DrawViewPart"][0].Scale)

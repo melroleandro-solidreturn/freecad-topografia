@@ -138,7 +138,7 @@
         <source>No file selected</source>
         <translation>Nenhum ficheiro seleccionado</translation>
     </message>
-    <message>
+    <message><source>Number, elevation and code of each point on separate Draft layers (justified, no overlap)</source><translation>Número, cota e código de cada ponto em layers Draft separados (justificados, sem sobreposição)</translation></message><message>
         <source>Options</source>
         <translation>Opções</translation>
     </message>
@@ -150,7 +150,7 @@
         <source>Point</source>
         <translation>Ponto</translation>
     </message>
-    <message>
+    <message><source>Point labels</source><translation>Etiquetas de pontos</translation></message><message>
         <source>Preview</source>
         <translation>Pré-visualização</translation>
     </message>
@@ -234,7 +234,7 @@
         <source>decimal</source>
         <translation>decimal</translation>
     </message>
-    <message><source>duplicate number</source><translation>número duplicado</translation></message><message><source>empty number</source><translation>número vazio</translation></message><message>
+    <message><source>duplicate number</source><translation>número duplicado</translation></message><message><source>empty number</source><translation>número vazio</translation></message><message><source>layers created</source><translation>layers criados</translation></message><message>
         <source>line</source>
         <translation>linha</translation>
     </message>
