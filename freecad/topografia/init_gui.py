@@ -18,6 +18,20 @@ def _doc():
     return App.ActiveDocument or App.newDocument("Topografia")
 
 
+def _abre_painel(painel):
+    """Abre um task panel, substituindo o activo ("Active task dialog found").
+
+    O FreeCAD só permite um diálogo de tarefa; sem isto, usar outro comando
+    com um painel aberto rebenta em vez de o substituir.
+    """
+    try:
+        if Gui.Control.activeDialog() is not None:
+            Gui.Control.closeDialog()
+    except Exception:
+        pass
+    Gui.Control.showDialog(painel)
+
+
 class CmdImportarLevantamento:
     """Importa CSV de pontos (ponto;codigo;X;Y;cota) com delimitador/decimal automáticos."""
 
@@ -35,7 +49,7 @@ class CmdImportarLevantamento:
     def Activated(self):
         from freecad.topografia.gui.painel_importacao import PainelImportacao
 
-        Gui.Control.showDialog(PainelImportacao())
+        _abre_painel(PainelImportacao())
 
 
 class CmdCriarTIN:
@@ -54,7 +68,7 @@ class CmdCriarTIN:
     def Activated(self):
         from freecad.topografia.gui.painel_tin import PainelTIN
 
-        Gui.Control.showDialog(PainelTIN())
+        _abre_painel(PainelTIN())
 
 
 class CmdCurvasDeNivel:
@@ -161,7 +175,7 @@ class CmdEditarPontos:
     def Activated(self):
         from freecad.topografia.gui.painel_editar_pontos import PainelEditarPontos
 
-        Gui.Control.showDialog(PainelEditarPontos(Gui.Selection.getSelection()[0]))
+        _abre_painel(PainelEditarPontos(Gui.Selection.getSelection()[0]))
 
 
 class CmdEtiquetasPontos:
@@ -209,7 +223,7 @@ class CmdTerraplenagem:
     def Activated(self):
         from freecad.topografia.gui.painel_terraplenagem import PainelTerraplenagem
 
-        Gui.Control.showDialog(PainelTerraplenagem())
+        _abre_painel(PainelTerraplenagem())
 
 
 class CmdExportarLandXML:
