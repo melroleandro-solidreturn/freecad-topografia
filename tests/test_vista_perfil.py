@@ -152,6 +152,14 @@ def test_bandas_e_celulas_rotuladas(doc, cena):
     assert "bandas 3" in vista.Resumo
 
 
+def test_geometria_ultima_celula_parcial():
+    """O troço da última estação-mestre ao fim do perfil também é célula."""
+    pontos = _amostra_plana(comprimento=70.0)
+    folha = geometria_folha(pontos, i_est=50.0, i_cota=5.0)
+    assert [c["estacao0"] for c in folha["celulas"]] == [0.0, 50.0]
+    assert folha["celulas"][-1]["comprimento"] == pytest.approx(20.0)
+
+
 def test_geometria_celula_com_falha_mostra_travessao():
     """O intervalo SEM dados válidos fica declive=None → «—» na banda;
     um intervalo parcialmente válido mostra a média do que há."""

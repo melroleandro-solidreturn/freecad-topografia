@@ -155,7 +155,11 @@ def geometria_folha(pontos, escala_h=1000.0, exagero=10, i_est=50.0,
 
     segmentos = segmentos_do_perfil(pontos, minimo_rotulo=minimo_rotulo)
     celulas = []
-    for est_a, est_b in zip(estacoes_[:-1], estacoes_[1:]):
+    pares = list(zip(estacoes_[:-1], estacoes_[1:]))
+    if estacoes_ and estacoes_[-1] < est_fim - 1e-6:
+        # célula parcial final: da última estação-mestre ao fim do perfil
+        pares.append((estacoes_[-1], est_fim))
+    for est_a, est_b in pares:
         declive = _declive_do_intervalo(segmentos, est_a, est_b)
         celulas.append({
             "estacao0": est_a, "estacao1": est_b,
@@ -474,7 +478,15 @@ class VistaPerfil:
         """Bookkeeping idempotente: remove stalados, actualiza in place,
         cria os que faltam. ``desejados``: {chave: (texto, (x, z), graus)}
         — ``graus`` inclina o rótulo no plano da folha (rotulado de
-        declive; ``None`` = texto horizontal)."""
+        declive; ``None`` = texto horizontal). Os rótulos são cosméticos:
+        uma falha aqui avisa na consola mas NUNCA derruba a folha."""
+        try:
+            self._sincroniza_etiquetas_nucleo(obj, desejados, v)
+        except Exception as exc:  # noqa: BLE001 — cosmético
+            App.Console.PrintWarning(
+                f"[Topografia] etiquetas da folha falharam: {exc!r}\n")
+
+    def _sincroniza_etiquetas_nucleo(self, obj, desejados, v):
         grupo = self._grupo(obj)
         rot_base = App.Rotation(App.Vector(1, 0, 0), 90)  # texto no plano X-Z
         existentes = {t.Label: t for t in grupo.Group}
@@ -502,7 +514,9 @@ class VistaPerfil:
                 vo = getattr(texto, "ViewObject", None)
                 if vo is not None:
                     try:
-                        vo.FontSize = 3.5            # mm, à escala da folha
+                        # 6 mm de folha: legível com zoom à folha (a cena
+                        # vive em metros — 3.5 era invisível na prática)
+                        vo.FontSize = 6.0
                         vo.Justification = "Center"  # centrados na âncora
                     except Exception:
                         pass

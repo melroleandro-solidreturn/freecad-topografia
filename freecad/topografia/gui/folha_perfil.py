@@ -1,13 +1,20 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Folha TechDraw do perfil: vista + etiquetas sobrepostas e selo.
+"""Folha TechDraw do perfil: vista, rótulos nativos e selo.
 
 Criada a partir da VistaPerfil (perfil longitudinal com bandas de
 dados, escala gráfica e tira de título). A Shape projecta-se com um
-``DrawViewPart`` (vista de frente do plano X-Z) e as etiquetas Draft
-num ``DrawViewDraft`` SOBREPOSTO — mesma escala e posição (o
-DrawViewPart não desenha textos). A escala ajusta-se à área útil do
-A3; o PDF/SVG exporta na GUI (``TechDrawGui.exportPageAsPdf`` —
-indisponível em consola; os testes headless validam a estrutura).
+``DrawViewPart`` (vista de frente do plano X-Z, escala ajustada à área
+útil do A3 — a folha 3D mantém a escala real).
+
+Os rótulos entram como **anotações nativas** (``DrawViewAnnotation``)
+posicionadas por mapeamento determinístico mundo→página: o
+``DrawViewDraft`` do grupo de etiquetas não entrega os textos nesta
+build (verificado em GUI offscreen — o SVG exportado saía sem nenhum
+"PK"/cota/declive, embora a geometria chegasse), e as anotações são
+nativas do TechDraw, aparecendo no PDF/SVG de certeza. Perda assumida
+do *fallback*: os rótulos de declive saem horizontais (anotação não
+roda). O PDF/SVG exporta na GUI (``TechDrawGui`` — indisponível em
+consola; os testes headless validam a estrutura da página).
 """
 from __future__ import annotations
 
@@ -20,6 +27,7 @@ _TEMPLATE = os.path.join(
     "Mod", "TechDraw", "Templates", "ISO", "A3_Landscape_ISO5457_minimal.svg")
 _AREA_UTIL_MM = (340.0, 220.0)   # área de desenho aproximada num A3 paisagem
 _CENTRO = (200.0, 130.0)         # posição das vistas na página
+_TEXTO_PAGINA = 3.5              # mm do texto das anotações na página
 
 
 def _template_caminho():
@@ -29,8 +37,23 @@ def _template_caminho():
     return caminho if os.path.isfile(caminho) else None
 
 
+def posicao_na_pagina(ponto, caixa, parte, cx, cz):
+    """(x, y) de página para um ponto do plano da folha (puro).
+
+    ``ponto``: (x, z) em coordenadas de documento; ``caixa``: BoundBox
+    da Shape da vista (a DrawViewPart centra a bbox na sua posição);
+    ``parte``: a vista TechDraw (Scale, X, Y); ``cx``/``cz``: centro da
+    bbox. Vista de frente (Direction (0,−1,0), XDirection (1,0,0)):
+    página X = mundo X, página Y = mundo Z (Y da página cresce para cima).
+    """
+    escala = float(parte.Scale)
+    x0, y0 = float(parte.X), float(parte.Y)     # X/Y são Quantity (mm)
+    return (x0 + (ponto[0] - cx) * escala,
+            y0 + (ponto[1] - cz) * escala)
+
+
 def cria_folha_perfil(doc, vista):
-    """Cria a página A3 com a vista do perfil, etiquetas e selo."""
+    """Cria a página A3 com a vista do perfil, rótulos e selo."""
     import FreeCAD as App
 
     pagina = doc.addObject("TechDraw::DrawPage", "FolhaPerfil")
@@ -66,21 +89,25 @@ def cria_folha_perfil(doc, vista):
     vista_part.X, vista_part.Y = _CENTRO
     pagina.addView(vista_part)
 
-    # etiquetas Draft sobrepostas: mesma escala e posição da vista Part
+    # rótulos: uma anotação nativa por etiqueta Draft da folha, com a
+    # posição mapeada ao mesmo sítio da geometria projectada
     grupo = doc.getObject(f"Etiquetas_{vista.Name}")
     if grupo is not None and grupo.Group:
-        vista_et = doc.addObject("TechDraw::DrawViewDraft", "EtiquetasPerfil")
-        vista_et.Label = "Etiquetas do perfil"
-        vista_et.Source = grupo
-        vista_et.Direction = App.Vector(0, -1, 0)
-        vista_et.ScaleType = "Custom"
-        vista_et.Scale = vista_part.Scale
-        try:
-            vista_et.FontSize = 3.5               # mm, à escala da página
-        except Exception:
-            pass
-        vista_et.X, vista_et.Y = _CENTRO
-        pagina.addView(vista_et)
+        cx = caixa.XMin + caixa.XLength / 2.0
+        cz = caixa.ZMin + caixa.ZLength / 2.0
+        for texto in grupo.Group:
+            conteudo = list(texto.Text) if getattr(texto, "Text", None) else []
+            if not conteudo:
+                continue
+            anot = doc.addObject("TechDraw::DrawViewAnnotation",
+                                 "AnotPerfil")
+            anot.Label = f"rot_{texto.Label}"   # evita colisão com o Draft
+            anot.Text = conteudo
+            anot.TextSize = _TEXTO_PAGINA
+            pagina.addView(anot)               # DEPOIS de addView posiciona
+            base = texto.Placement.Base
+            anot.X, anot.Y = posicao_na_pagina(
+                (base.x, base.z), caixa, vista_part, cx, cz)
 
     # selo do template (campos editáveis ISO)
     try:
@@ -106,7 +133,7 @@ def cria_folha_perfil(doc, vista):
     legenda = doc.addObject("TechDraw::DrawViewAnnotation", "LegendaPerfil")
     legenda.Label = "Legenda"
     legenda.Text = [tr("Existing ground — longitudinal profile")]
-    legenda.TextSize = 3.5
+    legenda.TextSize = _TEXTO_PAGINA
     pagina.addView(legenda)
     legenda.X, legenda.Y = 45.0, 272.0  # DEPOIS de addView (senão repõe)
 
