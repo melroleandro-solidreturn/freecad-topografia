@@ -355,7 +355,7 @@ def test_perfil_posicao_pre_definida_e_aplicada(qapp, doc, dados):
     assert painel.pos_x.value() == pytest.approx(bb.XMin)
     assert painel.pos_y.value() == pytest.approx(
         bb.YMin - (bb.YLength + 50.0))
-    assert painel.pos_z.value() == pytest.approx(bb.ZMin - 10.0)
+    assert painel.pos_z.value() == pytest.approx(0.0)   # folha deitada
 
     painel.pos_y.setValue(-123.0)                # edição manual
     painel._preenche_posicao()                   # já não repõe
@@ -365,18 +365,18 @@ def test_perfil_posicao_pre_definida_e_aplicada(qapp, doc, dados):
     vista = painel.vista_criada
     assert vista.Posicao.x == pytest.approx(bb.XMin)
     assert vista.Posicao.y == pytest.approx(-123.0)
-    assert vista.Posicao.z == pytest.approx(bb.ZMin - 10.0)
+    assert vista.Posicao.z == pytest.approx(0.0)
 
 
 # ------------------------------------------------- posição via cursor (R8)
-def test_ponto_no_plano_y_raios_canonicos():
-    from freecad.topografia.gui.painel_perfil import ponto_no_plano_y
+def test_ponto_no_plano_z_raios_canonicos():
+    from freecad.topografia.gui.painel_perfil import ponto_no_plano_z
 
-    # raio oblíquo: origem (0, -10, 5), direção (1, 20, -1) → y=0 em t=0.5
-    ponto = ponto_no_plano_y((0.0, -10.0, 5.0), (1.0, 20.0, -1.0), 0.0)
-    assert ponto == pytest.approx((0.5, 0.0, 4.5))
-    assert ponto_no_plano_y((0, 0, 0), (1.0, 0.0, 0.0), 5.0) is None  # paralelo
-    assert ponto_no_plano_y((0, 6, 0), (0.0, 1.0, 0.0), 5.0) is None  # atrás
+    # raio oblíquo: origem (0, 5, 10), direção (1, -2, -4) → z=0 em t=2.5
+    ponto = ponto_no_plano_z((0.0, 5.0, 10.0), (1.0, -2.0, -4.0), 0.0)
+    assert ponto == pytest.approx((2.5, 0.0, 0.0))
+    assert ponto_no_plano_z((0, 0, 5), (1.0, 0.0, 0.0), 0.0) is None  # paralelo
+    assert ponto_no_plano_z((0, 0, -1), (0.0, 0.0, -1.0), 0.0) is None  # atrás
 
 
 def test_ponto_do_hit_no_triangulo():
@@ -405,12 +405,12 @@ def test_painel_botao_captura_headless_e_aplica_ponto(qapp, doc, dados):
     assert painel.botao_captura.isEnabled()
     assert painel.rotulo_aviso.text() != ""
 
-    # o ponto «capturado» chega pelos campos e ancora a folha
+    # o ponto «capturado» chega pelos campos (a folha fica a z=0)
     painel._aplica_ponto((12.0, -34.0, 5.0))
     assert painel.pos_x.value() == pytest.approx(12.0)
     assert painel.pos_y.value() == pytest.approx(-34.0)
-    assert painel.pos_z.value() == pytest.approx(5.0)
+    assert painel.pos_z.value() == pytest.approx(0.0)
     assert painel.criar() is True
     assert painel.vista_criada.Posicao.x == pytest.approx(12.0)
     assert painel.vista_criada.Posicao.y == pytest.approx(-34.0)
-    assert painel.vista_criada.Posicao.z == pytest.approx(5.0)
+    assert painel.vista_criada.Posicao.z == pytest.approx(0.0)

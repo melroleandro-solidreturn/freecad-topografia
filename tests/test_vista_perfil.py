@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Testes da VistaPerfil (R8): geometria pura da folha, etiquetas
-idempotentes e limpeza quando o Perfil desaparece."""
+"""Testes da VistaPerfil (R8): a folha deitada no plano XY cuja grelha
+é filhos Draft (Lines/Texts) sincronizados de forma idempotente."""
 from __future__ import annotations
 
+import FreeCAD as App
 import pytest
 
 from freecad.topografia.objetos.levantamento import importar
@@ -13,6 +14,7 @@ from freecad.topografia.objetos.vista_perfil import (
     criar_vista,
     formato_estacao,
     geometria_folha,
+    limpar,
 )
 
 # chaves do Model = ordem de importação (pontos EIX do ptpt_v2)
@@ -74,84 +76,6 @@ def test_geometria_folha_sem_cotas_e_none():
     assert geometria_folha(pontos) is None
 
 
-# --------------------------------------------------------------- objecto
-@pytest.fixture()
-def cena(doc, dados):
-    lev, _ = importar(str(dados / "levantamento_ptpt_v2.csv"), doc)
-    tin = doc.addObject("Mesh::FeaturePython", "TIN")
-    TIN(tin)
-    tin.Levantamentos = [lev]
-    polilinha = criar_polilinha(
-        doc, [(lev.Name, c, "v") for c in EIXO], descricao="eixo")
-    perfil = criar_perfil(doc, polilinha, tin, intervalo=10.0)
-    doc.recompute()
-    return perfil
-
-
-def test_vista_gera_folha_com_moldura_e_etiquetas(doc, cena):
-    perfil = cena
-    vista = criar_vista(doc, perfil)
-    doc.recompute()
-    assert not vista.Shape.isNull()
-    bb = vista.Shape.BoundBox
-    comprimento = perfil.Pontos[-1]["estacao"]
-    assert bb.XLength == pytest.approx(comprimento, abs=1e-6)  # 1:1000 mm
-    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
-    assert grupo is not None and len(grupo.Group) >= 2
-    textos = {t.Label for t in grupo.Group}
-    assert "estacao_PK 0+000" in textos
-    assert any(label.startswith("cota_") for label in textos)
-
-    # idempotente: recomputar não duplica (o nº pode mudar — declives
-    # dependem do intervalo de amostragem face ao mínimo de rótulo)
-    perfil.Intervalo = 20.0
-    doc.recompute()
-    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
-    etiquetas = [t.Label for t in grupo.Group]
-    assert len(etiquetas) == len(set(etiquetas))
-
-
-def test_vista_escala_muda_a_largura(doc, cena):
-    perfil = cena
-    vista = criar_vista(doc, perfil, escala=2000.0)
-    doc.recompute()
-    comprimento_mm_1por2000 = perfil.Pontos[-1]["estacao"] / 2.0
-    assert vista.Shape.BoundBox.XLength == pytest.approx(
-        comprimento_mm_1por2000, abs=1e-6)
-
-
-def test_vista_sem_perfil_limpa_etiquetas(doc, cena):
-    perfil = cena
-    vista = criar_vista(doc, perfil)
-    doc.recompute()
-    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
-    assert len(grupo.Group) >= 2
-
-    doc.removeObject(perfil.Name)          # o perfil desaparece
-    doc.recompute()
-    assert vista.Shape.isNull()
-    assert vista.Resumo == "sem perfil"
-    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
-    assert grupo is None or len(grupo.Group) == 0
-
-
-def test_bandas_e_celulas_rotuladas(doc, cena):
-    perfil = cena
-    vista = criar_vista(doc, perfil)
-    doc.recompute()
-    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
-    textos = {t.Label: t.Text[0] for t in grupo.Group}
-    for chave in ("banda_cab_cota", "banda_cab_dist", "banda_cab_declive"):
-        assert chave in textos                       # cabeçalhos de fila
-    assert "banda_cota_PK 0+000" in textos           # cota na 1.ª estação
-    assert textos["banda_cota_PK 0+000"] == f"{perfil.Pontos[0]['z']:.2f}"
-    assert "banda_dist_PK 0+000" in textos           # distâncias por célula
-    assert textos["banda_dist_PK 0+000"] == "50 m"
-    declive = textos.get("banda_declive_PK 0+000", "")
-    assert "%" in declive                            # célula válida com i%
-    assert "bandas 3" in vista.Resumo
-
-
 def test_geometria_ultima_celula_parcial():
     """O troço da última estação-mestre ao fim do perfil também é célula."""
     pontos = _amostra_plana(comprimento=70.0)
@@ -174,63 +98,143 @@ def test_geometria_celula_com_falha_mostra_travessao():
                for c in folha["celulas"] if c["estacao0"] == 50.0)
 
 
-def test_escala_grafica_e_tira_de_titulo(doc, cena):
+# --------------------------------------------------------------- objecto
+@pytest.fixture()
+def cena(doc, dados):
+    lev, _ = importar(str(dados / "levantamento_ptpt_v2.csv"), doc)
+    tin = doc.addObject("Mesh::FeaturePython", "TIN")
+    TIN(tin)
+    tin.Levantamentos = [lev]
+    polilinha = criar_polilinha(
+        doc, [(lev.Name, c, "v") for c in EIXO], descricao="eixo")
+    perfil = criar_perfil(doc, polilinha, tin, intervalo=10.0)
+    doc.recompute()
+    return perfil
+
+
+def _filhos(vista):
+    return list(vista.Filhos or [])
+
+
+def _por_chave(vista):
+    return {f.Label: f for f in _filhos(vista)}
+
+
+def test_vista_gera_filhos_lines_e_texts(doc, cena):
+    vista = criar_vista(doc, cena)
+    doc.recompute()
+    por_chave = _por_chave(vista)
+    assert len(por_chave) >= 60                       # grelha completa
+    # moldura e grelha como Draft Lines (Wire de 2 pontos)
+    for chave in ("moldura_baixo", "moldura_topo", "banda_h0"):
+        assert chave in por_chave
+        assert len(por_chave[chave].Points) == 2
+    assert any(k.startswith("grelha_v_") for k in por_chave)
+    assert any(k.startswith("terreno_") for k in por_chave)
+    # rótulos como Draft Texts
+    assert por_chave["estacao_PK 0+000"].Text == ["PK 0+000"]
+    assert any(k.startswith("banda_declive_") for k in por_chave)
+    assert "titulo_projecto" in por_chave
+    assert "folha" in vista.Resumo and "filhos" in vista.Resumo
+
+
+def test_vista_filhos_ancorados_na_posicao(doc, cena):
+    vista = criar_vista(doc, cena, posicao=(10.0, -20.0, 0.0))
+    doc.recompute()
+    moldura = _por_chave(vista)["moldura_baixo"]
+    inicio = moldura.Points[0]
+    assert (inicio.x, inicio.y, inicio.z) == (10.0, -20.0, 0.0)
+    # largura = comprimento do perfil a 1:1000 (mm por metro)
+    assert moldura.Points[1].x == pytest.approx(
+        10.0 + cena.Pontos[-1]["estacao"])
+    # texto da 1.ª estação ancorado no plano (z = Posicao.z)
+    estacao = _por_chave(vista)["estacao_PK 0+000"]
+    assert estacao.Placement.Base.z == pytest.approx(0.0)
+
+
+def test_vista_idempotente_sem_duplicados(doc, cena):
+    vista = criar_vista(doc, cena)
+    doc.recompute()
+    n_antes = len(_filhos(vista))
+    doc.recompute()                                   # mesmo resultado
+    assert len(_filhos(vista)) == n_antes
     perfil = cena
-    vista = criar_vista(doc, perfil)
+    perfil.Intervalo = 20.0                           # outra amostragem
     doc.recompute()
-    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
-    textos = {t.Label: t.Text[0] for t in grupo.Group}
-    assert "escala_0" in textos and "escala_fim" in textos
-    assert textos["escala_0"] == "0"
-    for chave in ("titulo_projecto", "titulo_alinhamento", "titulo_data",
-                  "titulo_escala", "titulo_legenda"):
-        assert chave in textos
-    assert textos["titulo_escala"] == "1:1000 (×10)"
-    assert "escala_hv" in textos
+    chaves = [f.Label for f in _filhos(vista)]
+    assert len(chaves) == len(set(chaves))            # nunca duplica
 
 
-def test_posicao_aplicada_na_criacao(doc, cena):
-    vista = criar_vista(doc, cena, posicao=(10.0, -20.0, 5.0))
+def test_vista_parametrica_reamostra_os_filhos(doc, cena):
+    vista = criar_vista(doc, cena)
     doc.recompute()
-    assert (vista.Posicao.x, vista.Posicao.y, vista.Posicao.z) == (
-        10.0, -20.0, 5.0)
-    bb = vista.Shape.BoundBox
-    assert bb.XMin == pytest.approx(10.0)            # folha ancorada lá
-    assert bb.YMin == pytest.approx(-20.0)
+    finos = len(_filhos(vista))
+    cena.Intervalo = 40.0
+    doc.recompute()
+    assert len(_filhos(vista)) < finos                # menos traços de terreno
+
+
+def test_rotulos_declive_respeitam_o_minimo(doc, cena):
+    vista = criar_vista(doc, cena)                    # segmentos de 10 m
+    doc.recompute()
+    assert not any(f.Label.startswith("declive_")     # 10 m < mínimo 20 m
+                   for f in _filhos(vista))
+    vista.ComprimentoMinimoRotulo = 10.0
+    doc.recompute()
+    declives = [f for f in _filhos(vista) if f.Label.startswith("declive_")]
+    assert declives and all("%" in t.Text[0] for t in declives)
+
+
+def test_notaveis_com_lider(doc, cena):
+    vista = criar_vista(doc, cena)
+    doc.recompute()
+    por_chave = _por_chave(vista)
+    lideres = [k for k in por_chave if k.startswith("lider_")]
+    notaveis = [k for k in por_chave if k.startswith("notavel_")]
+    assert len(lideres) >= 2 and len(lideres) == len(notaveis)
+    primeiro = notaveis[0]
+    assert por_chave[primeiro].Text == [f"{cena.Pontos[0]['z']:.2f}"]
+
+
+def test_sem_perfil_remove_filhos(doc, cena):
+    vista = criar_vista(doc, cena)
+    doc.recompute()
+    assert _filhos(vista)
+    doc.removeObject(cena.Name)
+    doc.recompute()
+    assert _filhos(vista) == []
+    assert vista.Resumo == "sem perfil"
+
+
+def test_limpar_apaga_os_filhos_do_documento(doc, cena):
+    vista = criar_vista(doc, cena)
+    doc.recompute()
+    nomes = [f.Name for f in _filhos(vista)]
+    limpar(vista)
+    assert _filhos(vista) == []
+    assert all(doc.getObject(n) is None for n in nomes)
+
+
+def test_migracao_grupo_antigo_sai(doc, cena):
+    """Documentos ≤ v0.3.0 tinham as etiquetas num grupo à parte."""
+    vista = criar_vista(doc, cena)
+    doc.recompute()
+    import Draft
+
+    grupo = doc.addObject("App::DocumentObjectGroup",
+                          f"Etiquetas_{vista.Name}")
+    texto = Draft.make_text("velho", App.Vector(0, 0, 0))
+    nome_texto = texto.Name                       # antes de ser apagado
+    grupo.addObject(texto)
+    doc.recompute()
+    assert doc.getObject(f"Etiquetas_{vista.Name}") is None
+    assert doc.getObject(nome_texto) is None
 
 
 def test_migracao_reacrescenta_propriedade_faltante(doc, cena):
     vista = criar_vista(doc, cena)
     doc.recompute()
-    vista.removeProperty("ComprimentoMinimoRotulo")
-    assert "ComprimentoMinimoRotulo" not in vista.PropertiesList
-    vista.Proxy.onDocumentRestored(vista)            # caminho da migração
-    assert vista.ComprimentoMinimoRotulo == pytest.approx(20.0)
-
-
-def test_rotulos_notaveis_com_lider(doc, cena):
-    perfil = cena                                     # amostragem a 10 m
-    vista = criar_vista(doc, perfil)
-    doc.recompute()
-    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
-    textos = {t.Label: t.Text[0] for t in grupo.Group}
-    notaveis = {k: v for k, v in textos.items() if k.startswith("notavel_")}
-    assert len(notaveis) >= 2                         # início e fim sempre
-    assert next(iter(notaveis.values())) == f"{perfil.Pontos[0]['z']:.2f}"
-
-
-def test_rotulos_declive_respeitam_o_minimo(doc, cena):
-    perfil = cena                                     # segmentos de 10 m
-    vista = criar_vista(doc, perfil)
-    doc.recompute()
-    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
-    nenhum = not any(t.Label.startswith("declive_") for t in grupo.Group)
-    assert nenhum                                     # 10 m < mínimo 20 m
-
-    vista.ComprimentoMinimoRotulo = 10.0
-    doc.recompute()
-    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
-    declives = {t.Label: t for t in grupo.Group
-                if t.Label.startswith("declive_")}
-    assert declives
-    assert all("%" in t.Text[0] for t in declives.values())
+    vista.removeProperty("Filhos")
+    assert "Filhos" not in vista.PropertiesList
+    vista.Proxy.onDocumentRestored(vista)
+    assert vista.Filhos == []

@@ -422,7 +422,8 @@ class ViewProviderPerfil:
 
 
 class ViewProviderVistaPerfil:
-    """VP da VistaPerfil: folha de perfil em plano isolado (linha fina)."""
+    """VP da VistaPerfil: folha deitada no plano XY cujos traços e
+    rótulos são FILHOS Draft (aninhados na árvore; o delete arrasta-os)."""
 
     def __init__(self, vobj):
         vobj.Proxy = self
@@ -444,8 +445,14 @@ class ViewProviderVistaPerfil:
             os.path.dirname(os.path.dirname(__file__)),
             "resources", "icons", "perfil.svg")
 
+    def claimChildren(self):
+        obj = getattr(self, "Object", None)
+        if obj is None:
+            return []
+        return list(getattr(obj, "Filhos", None) or [])
+
     def onDelete(self, vobj, subElements):
-        # as etiquetas Draft são filhas de dados: saem com a vista
+        # os filhos Draft são filhos de dados: saem com a folha
         from ..objetos.vista_perfil import limpar
 
         try:

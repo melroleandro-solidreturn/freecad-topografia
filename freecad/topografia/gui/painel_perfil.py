@@ -30,13 +30,13 @@ def candidatos(doc):
             [o for o in doc.Objects if e_tin(o)])
 
 
-def ponto_no_plano_y(origem, direcao, y: float):
-    """Ponto do raio no plano Y = y (puro); ``None`` se paralelo ou atrás."""
+def ponto_no_plano_z(origem, direcao, z: float = 0.0):
+    """Ponto do raio no plano Z = z (puro); ``None`` se paralelo ou atrás."""
     O = np.asarray(origem, dtype=float)
     D = np.asarray(direcao, dtype=float)
-    if abs(D[1]) < 1e-12:
+    if abs(D[2]) < 1e-12:
         return None
-    t = (float(y) - O[1]) / D[1]
+    t = (float(z) - O[2]) / D[2]
     if t <= 1e-9:
         return None
     return tuple(O + t * D)
@@ -73,12 +73,11 @@ def ponto_do_hit(vertices, triangulos, indice, origem, direcao):
 class ModoPosicaoFolha(ModoPicking):
     """Um clique na vista escolhe o canto da folha (R8, pedido do
     utilizador): raio do rato → hit na TIN (LOCAIS — o referencial
-    desenhado) ou, no vazio, no plano Y do valor actual do campo."""
+    desenhado) ou, no vazio, no plano XY a z=0 (a folha vive deitada)."""
 
-    def __init__(self, painel, tin, y_plano, view=None):
+    def __init__(self, painel, tin, view=None):
         super().__init__(view)
         self.painel = painel
-        self.y_plano = float(y_plano)
         modelo = getattr(tin, "ModeloTIN", {}) or {}
         vertices = np.asarray(modelo.get("vertices", []), dtype=float)
         origem = np.asarray(modelo.get("origem", (0.0, 0.0, 0.0)),
@@ -102,7 +101,7 @@ class ModoPosicaoFolha(ModoPicking):
                 ponto = ponto_do_hit(self.vertices, self.triangulos, i,
                                      origem, direcao)
         if ponto is None:
-            ponto = ponto_no_plano_y(origem, direcao, self.y_plano)
+            ponto = ponto_no_plano_z(origem, direcao, 0.0)
         if ponto is None:
             return
         self.fechar()
@@ -182,7 +181,7 @@ class PainelPerfil(Painel):
         self.botao_captura = QtWidgets.QPushButton(tr("Pick in 3D view"))
         self.botao_captura.setToolTip(tr(
             "Click a point in the 3D view to anchor the sheet there "
-            "(on the TIN, or on the Y-plane of the current field)"))
+            "(on the TIN, or on the XY plane at z=0)"))
         folha.addRow("", self.botao_captura)
 
         self.rotulo_aviso = QtWidgets.QLabel("")
@@ -244,8 +243,7 @@ class PainelPerfil(Painel):
             self.rotulo_aviso.setText(tr(
                 "[Topografia] a 3D view and a TIN are required to pick"))
             return
-        self.modo = ModoPosicaoFolha(self, tin, self.pos_y.value(),
-                                     view=view)
+        self.modo = ModoPosicaoFolha(self, tin, view=view)
         self.modo.ao_fechar = self._termina_captura
         if not self.modo.instalar():
             self.modo = None
@@ -260,21 +258,22 @@ class PainelPerfil(Painel):
         self.botao_captura.setEnabled(True)
 
     def _aplica_ponto(self, ponto):
-        """O ponto escolhido na vista torna-se o canto da folha."""
+        """O ponto escolhido na vista torna-se o canto da folha (no
+        plano XY — só X e Y interessam; a folha fica a z=0)."""
         self._posicao_editada = True
         for campo, valor in ((self.pos_x, ponto[0]), (self.pos_y, ponto[1]),
-                             (self.pos_z, ponto[2])):
+                             (self.pos_z, 0.0)):
             campo.blockSignals(True)
             campo.setValue(float(valor))
             campo.blockSignals(False)
         self.rotulo_aviso.setText("")
         App.Console.PrintMessage(
             f"[Topografia] {tr('sheet position')}: "
-            f"({ponto[0]:.3f}, {ponto[1]:.3f}, {ponto[2]:.3f})\n")
+            f"({ponto[0]:.3f}, {ponto[1]:.3f}, 0)\n")
 
     def _preenche_posicao(self):
-        """Pré-definição da posição da folha: ao lado do terreno (desvio
-        em Y a partir da bounding box da TIN seleccionada)."""
+        """Pré-definição da posição da folha: ao lado do terreno, deitada
+        no plano XY a z=0 (a partir da bounding box da TIN seleccionada)."""
         if self._posicao_editada:
             return
         pos = App.Vector(0.0, -500.0, 0.0)
@@ -282,8 +281,7 @@ class PainelPerfil(Painel):
         try:
             bb = tin.Mesh.BoundBox
             if bb.YLength > 0:
-                pos = App.Vector(bb.XMin, bb.YMin - (bb.YLength + 50.0),
-                                 bb.ZMin - 10.0)
+                pos = App.Vector(bb.XMin, bb.YMin - (bb.YLength + 50.0), 0.0)
         except Exception:
             pass
         for campo, valor in ((self.pos_x, pos.x), (self.pos_y, pos.y),

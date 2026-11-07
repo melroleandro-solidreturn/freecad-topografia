@@ -51,8 +51,8 @@
         <translation>Marque um levantamento para listar os códigos</translation>
     </message>
     <message>
-        <source>Click a point in the 3D view to anchor the sheet there (on the TIN, or on the Y-plane of the current field)</source>
-        <translation>Clique um ponto na vista 3D para ancorar a folha aí (na TIN ou no plano Y do valor actual)</translation>
+        <source>Click a point in the 3D view to anchor the sheet there (on the TIN, or on the XY plane at z=0)</source>
+        <translation>Clique um ponto na vista 3D para ancorar a folha aí (na TIN ou no plano XY a z=0)</translation>
     </message>
     <message>
         <source>Click in the 3D view to place the sheet (ESC cancels)</source>

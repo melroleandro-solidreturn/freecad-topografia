@@ -21,7 +21,7 @@ levantamento codificado disperso com breaklines e CSV pt-PT.
 | `freecad/topografia/perfis.py` | Motor puro dos perfis (R8): arco de 3 pontos analítico (o mesmo do `Part.Arc`, validado por cross-check), estações globais ao longo do traçado e amostragem baricêntrica da TIN com **índice espacial por grelha** (mesma matemática do `interp_z`, O(1) por consulta) |
 | `freecad/topografia/perfil_dados.py` | Modelo de apresentação do perfil (puro): segmentos Δs/Δz/i%/1:n/L com casos-limite tratados (Δs=0 fundido, falhas, platôs), formatadores (`PK 0+050`, `−2.50%`, `1:40`) e pontos notáveis (início/fim/extremos locais, lados alternados) |
 | `freecad/topografia/objetos/perfil.py` | Objecto `Part::FeaturePython`: **perfil longitudinal do terreno** ao longo de uma `Polilinha` sobre a `TIN` — amostra a cota por estação (intervalo configurável), `Pontos` absolutos persistidos, polilinha 3D partida nas falhas (estações fora da superfície, contadas em `Estatisticas`) |
-| `freecad/topografia/objetos/vista_perfil.py` | Objecto `Part::FeaturePython`: **folha do perfil** em plano X-Z isolado — escala 1:N com exagero ×k, moldura, grelha de estações/cotas (com cap de densidade) e etiquetas Draft idempotentes em notação quilométrica |
+| `freecad/topografia/objetos/vista_perfil.py` | Objecto `Part::FeaturePython`: **folha do perfil deitada no plano XY (z=0)**, posicionável (painel ou clique na vista 3D) — a grelha são **filhos Draft Line/Text** sincronizados idempotentemente: moldura, grelha `PK`, bandas de dados, escala gráfica, título, cotas notáveis e declives rodados |
 
 ## Convenções
 
@@ -209,35 +209,28 @@ vistas Draft).
   avisadas na consola). O arco de 3 pontos da polilinha é respeitado
   (o motor reproduz o arco do `Part.Arc`, com cross-check nos testes)
   e uma polilinha fechada é percorrida com o fecho incluído.
-- A `VistaPerfil` é a folha de projecto num plano X-Z isolado (mm):
-  linha do terreno, moldura, grelha de estações (`PK 0+050`) e cotas,
-  **bandas de dados** por estação-mestre (cotas interpoladas,
-  distâncias e declive médio `−2.50% · 1:40`, «—» sem dados válidos),
-  **escala gráfica** segmentada, **tira de título** (projecto ·
-  alinhamento · data · escala H:V) com legenda e a escala indicada no
-  canto superior. **Cotas notáveis** (início, fim e extremos locais,
-  lados alternados com líder) e **rótulos de declive** rodados com o
-  traçado (ângulo visual com exagero, limitados a ±60°) nos segmentos
-  ≥ `ComprimentoMinimoRotulo` (20 m por defeito). As etiquetas Draft
-  são **idempotentes** (recomputar nunca duplica) e a grelha dobra os
-  intervalos acima de 400 linhas (assinado no `Resumo`). A posição da
-  folha pergunta-se na criação (campos X/Y/Z pré-definidos ao lado da
-  TIN). Apagar o Perfil na árvore arrasta as vistas e as etiquetas;
-  por consola (`doc.removeObject`) as vistas ficam vazias e limpam as
-  etiquetas no recompute seguinte.
-- **Profile sheet (TechDraw)** (com uma vista seleccionada; também no
-  menu de contexto): página A3 ISO com a vista de frente do perfil
-  (`DrawViewPart`), os rótulos como **anotações nativas posicionadas**
-  (mapeamento mundo→página determinístico — o `DrawViewDraft` não
-  entrega os textos nesta build, verificado em GUI offscreen), selo
-  preenchido (título = projecto, nº de desenho = alinhamento, data,
-  escala) e legenda; a página ajusta a escala ao A3 (a folha 3D mantém
-  a escala real). Exportação **PDF/SVG vetorial** pela GUI
-  (`exporta_pdf`/`exporta_svg` em `gui/folha_perfil.py`). Limitação do
-  fallback: os rótulos de declive saem horizontais na página (anotação
-  não roda); no 3D ficam rodados com o traçado. A posição da folha
-  escolhe-se também **com um clique na vista 3D** («Pick in 3D view»:
-  hit na TIN ou no plano Y do valor actual; ESC cancela).
+- A `VistaPerfil` é **o objecto perfil posicionável no desenho**:
+  folha deitada no **plano XY a z=0** (estações ao longo de +X, cotas
+  ao longo de +Y com exagero ×k, âncora no `Posicao` — campos X/Y/Z no
+  painel, pré-definidos ao lado da TIN, ou **um clique na vista 3D**
+  com «Pick in 3D view»: hit na TIN ou no plano a z=0; ESC cancela).
+  A grelha é **feita de objectos de desenho directamente**: cada traço
+  é um **Draft Line** e cada rótulo um **Draft Text**, **filhos do
+  objecto** (aninhados na árvore, seleccionáveis/editáveis um a um),
+  sincronizados de forma **idempotente** por Label — recomputar nunca
+  duplica; editar o levantamento, o intervalo ou a escala regenera-os.
+  Conteúdo: moldura, grelha de estações (`PK 0+050`) e cotas, linha do
+  terreno partida nas falhas, **bandas de dados** por estação-mestre
+  (cotas interpoladas, distâncias, declive médio `−2.50% · 1:40`),
+  **escala gráfica** segmentada, **tira de título** com legenda e
+  escala H:V, **cotas notáveis** (início/fim/extremos locais, lados
+  alternados com líder) e **rótulos de declive** rodados com o traçado
+  (ângulo visual com exagero, ±60°) nos segmentos ≥
+  `ComprimentoMinimoRotulo` (20 m). A densidade é limitada (grelha
+  ≤ 400 linhas, dobrando intervalos — assinado no `Resumo`). Apagar a
+  vista arrasta os filhos; apagar o Perfil arrasta as vistas.
+- O TechDraw **saiu** (v0.4.0): a folha vive inteiramente no desenho —
+  a vista de planta A3 (curvas) mantém-se inalterada.
 
 ## Testes
 
@@ -245,7 +238,7 @@ Correr dentro do FreeCADCmd (build 26.3-dev deste clone):
 
 ```bash
 /mnt/hypatia/FreeCAD/build/debug/bin/FreeCADCmd tests/run_all.py
-# 287 passed: csv_io, chaves, triangulação (prioridades/cruzamentos),
+# 284 passed: csv_io, chaves, triangulação (prioridades/cruzamentos),
 #             objectos, pontos na árvore (pasta Points, edição, Corte,
 #             PontosAlterados, nomes Codigo_Numero, superfície sem pontos
 #             de corte, delete, save-reopen), polilinhas (protocolo,
@@ -257,16 +250,16 @@ Correr dentro do FreeCADCmd (build 26.3-dev deste clone):
 #             hover do código do ponto (cache, tolerância, gestor),
 #             perfis (arco vs Part.Arc, estações, índice espacial ≡
 #             interp_z, falhas fora da superfície, parametricidade,
-#             folha 2D com bandas/escala gráfica/título, etiquetas
-#             idempotentes, notáveis e declives, folha TechDraw com
-#             selo e rótulos nativos, posição via cursor, save-reopen)
+#             folha no plano XY com filhos Draft Line/Text idempotentes,
+#             bandas/escala gráfica/título, notáveis e declives,
+#             posição via cursor a z=0, migração do grupo antigo)
 ```
 
 O teste de handoff (`tests/test_prw_handoff.py`) prova que a TIN deste módulo
 alimenta directamente o `TinSamplingService` do CorridorRoad via `TINSurface`
 — a integração decidida no gate da Fase 0, sem ficheiro intermédio.
 
-## Limitações conhecidas (v0.2.0)
+## Limitações conhecidas (v0.4.0)
 
 - Um objecto documento por ponto: levantamentos muito grandes (>5000
   pontos, aviso na consola) tornam o ficheiro e a árvore pesados — o
@@ -274,10 +267,9 @@ alimenta directamente o `TinSamplingService` do CorridorRoad via `TINSurface`
 - O perfil só aceita alinhamentos `Polilinha` do próprio workbench e
   superfícies `TIN` (o `ModeloTIN`); malhas importadas de fora e
   alinhamentos CorridorRoad ficam para iterações seguintes. As bandas
-  alinham com as estações-mestre (não por ponto de amostra); não há
-  paginação multi-folha para perfis mais largos que o A3 à escala
-  escolhida; a exportação PDF/SVG exige a GUI (as vistas TechDraw
-  precisam da página aberta em modo offscreen, como a folha de planta).
+  alinham com as estações-mestre (não por ponto de amostra); a folha
+  vive no desenho (sem paginação multi-folha nem exportação TechDraw —
+  saiu na v0.4.0; a vista de planta A3 das curvas mantém-se).
 - Os objectos `Ponto` removidos por consola (`doc.removeObject`) sem
   escrita no `Model` são recriados no próximo recompute do Levantamento
   (o dado nunca se perde); o caminho suportado é o `Del` na GUI ou os
