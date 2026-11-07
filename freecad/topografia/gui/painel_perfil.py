@@ -74,6 +74,21 @@ class PainelPerfil(Painel):
         folha.addRow(tr("Horizontal scale 1:"), self.campo_escala)
         folha.addRow(tr("Vertical exaggeration:"), self.campo_exagero)
 
+        # posição da folha no projecto (pré-definida ao lado da TIN)
+        self._posicao_editada = False
+        caixa_pos = QtWidgets.QWidget()
+        linha_pos = QtWidgets.QHBoxLayout(caixa_pos)
+        linha_pos.setContentsMargins(0, 0, 0, 0)
+        self.pos_x = QtWidgets.QDoubleSpinBox()
+        self.pos_y = QtWidgets.QDoubleSpinBox()
+        self.pos_z = QtWidgets.QDoubleSpinBox()
+        for campo in (self.pos_x, self.pos_y, self.pos_z):
+            campo.setRange(-1e6, 1e6)
+            campo.setDecimals(3)
+            campo.setSuffix(" m")
+            linha_pos.addWidget(campo)
+        folha.addRow(tr("Sheet position (X, Y, Z):"), caixa_pos)
+
         self.rotulo_aviso = QtWidgets.QLabel("")
         self.rotulo_aviso.setWordWrap(True)
 
@@ -90,6 +105,7 @@ class PainelPerfil(Painel):
         raiz.addLayout(botoes)
 
         self._povoar_combos()
+        self._preenche_posicao()
         self._actualiza_folha(self.caixa_vista.isChecked())
         return em_scroll(widget)
 
@@ -108,6 +124,34 @@ class PainelPerfil(Painel):
     def _ligar_sinais(self):
         self.botao_criar.clicked.connect(lambda: self.criar())
         self.caixa_vista.toggled.connect(self._actualiza_folha)
+        self.combo_tin.currentIndexChanged.connect(
+            lambda _=0: self._preenche_posicao())
+        for campo in (self.pos_x, self.pos_y, self.pos_z):
+            campo.valueChanged.connect(self._posicao_manual)
+
+    def _posicao_manual(self, *_):
+        """O utilizador tocou na posição: deixa de ser pré-preenchida."""
+        self._posicao_editada = True
+
+    def _preenche_posicao(self):
+        """Pré-definição da posição da folha: ao lado do terreno (desvio
+        em Y a partir da bounding box da TIN seleccionada)."""
+        if self._posicao_editada:
+            return
+        pos = App.Vector(0.0, -500.0, 0.0)
+        tin = self._objecto(self.combo_tin)
+        try:
+            bb = tin.Mesh.BoundBox
+            if bb.YLength > 0:
+                pos = App.Vector(bb.XMin, bb.YMin - (bb.YLength + 50.0),
+                                 bb.ZMin - 10.0)
+        except Exception:
+            pass
+        for campo, valor in ((self.pos_x, pos.x), (self.pos_y, pos.y),
+                             (self.pos_z, pos.z)):
+            campo.blockSignals(True)
+            campo.setValue(float(valor))
+            campo.blockSignals(False)
 
     def _actualiza_folha(self, activo: bool):
         self.campo_escala.setEnabled(activo)
@@ -146,9 +190,11 @@ class PainelPerfil(Painel):
         if self.caixa_vista.isChecked():
             from ..objetos.vista_perfil import criar_vista
 
+            posicao = App.Vector(self.pos_x.value(), self.pos_y.value(),
+                                 self.pos_z.value())
             self.vista_criada = criar_vista(
                 self.doc, obj, self.campo_escala.value(),
-                self.campo_exagero.value())
+                self.campo_exagero.value(), posicao=posicao)
         self.doc.recompute()
         self.objecto_criado = obj
         App.Console.PrintMessage(

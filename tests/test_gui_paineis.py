@@ -343,3 +343,26 @@ def test_perfil_sem_entradas_avisa_e_nao_cria(qapp, doc):
     assert painel.criar() is False
     assert painel.objecto_criado is None
     assert painel.accept() is False
+
+
+def test_perfil_posicao_pre_definida_e_aplicada(qapp, doc, dados):
+    lev = _levantamento(doc, dados)
+    tin = _tin(doc, lev)
+    _polilinha_eixo(doc, lev)
+    doc.recompute()
+    painel = PainelPerfil(doc)
+    bb = tin.Mesh.BoundBox
+    assert painel.pos_x.value() == pytest.approx(bb.XMin)
+    assert painel.pos_y.value() == pytest.approx(
+        bb.YMin - (bb.YLength + 50.0))
+    assert painel.pos_z.value() == pytest.approx(bb.ZMin - 10.0)
+
+    painel.pos_y.setValue(-123.0)                # edição manual
+    painel._preenche_posicao()                   # já não repõe
+    assert painel.pos_y.value() == pytest.approx(-123.0)
+
+    assert painel.criar() is True
+    vista = painel.vista_criada
+    assert vista.Posicao.x == pytest.approx(bb.XMin)
+    assert vista.Posicao.y == pytest.approx(-123.0)
+    assert vista.Posicao.z == pytest.approx(bb.ZMin - 10.0)
