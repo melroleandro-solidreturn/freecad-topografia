@@ -33,9 +33,10 @@ def _amostra_plana(z_inicial=100.0, comprimento=100.0, passo=10.0):
 
 
 def test_formato_estacao_quilometrica():
-    assert formato_estacao(0.0) == "0+000"
-    assert formato_estacao(50.0) == "0+050"
-    assert formato_estacao(1234.0) == "1+234"
+    assert formato_estacao(0.0) == "PK 0+000"
+    assert formato_estacao(50.0) == "PK 0+050"
+    assert formato_estacao(1234.0) == "PK 1+234"
+    assert formato_estacao(50.0, prefixo="") == "0+050"
 
 
 def test_geometria_folha_metricas_da_folha():
@@ -98,7 +99,7 @@ def test_vista_gera_folha_com_moldura_e_etiquetas(doc, cena):
     grupo = doc.getObject(f"Etiquetas_{vista.Name}")
     assert grupo is not None and len(grupo.Group) >= 2
     textos = {t.Label for t in grupo.Group}
-    assert "estacao_0+000" in textos
+    assert "estacao_PK 0+000" in textos
     assert any(label.startswith("cota_") for label in textos)
 
     # idempotente: recomputar não duplica nem apaga etiquetas
@@ -106,7 +107,8 @@ def test_vista_gera_folha_com_moldura_e_etiquetas(doc, cena):
     perfil.Intervalo = 20.0
     doc.recompute()
     grupo = doc.getObject(f"Etiquetas_{vista.Name}")
-    assert len(grupo.Group) == n_antes
+    etiquetas = [t.Label for t in grupo.Group]
+    assert len(etiquetas) == n_antes == len(set(etiquetas))
 
 
 def test_vista_escala_muda_a_largura(doc, cena):
@@ -131,3 +133,68 @@ def test_vista_sem_perfil_limpa_etiquetas(doc, cena):
     assert vista.Resumo == "sem perfil"
     grupo = doc.getObject(f"Etiquetas_{vista.Name}")
     assert grupo is None or len(grupo.Group) == 0
+
+
+def test_bandas_e_celulas_rotuladas(doc, cena):
+    perfil = cena
+    vista = criar_vista(doc, perfil)
+    doc.recompute()
+    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
+    textos = {t.Label: t.Text[0] for t in grupo.Group}
+    for chave in ("banda_cab_cota", "banda_cab_dist", "banda_cab_declive"):
+        assert chave in textos                       # cabeçalhos de fila
+    assert "banda_cota_PK 0+000" in textos           # cota na 1.ª estação
+    assert textos["banda_cota_PK 0+000"] == f"{perfil.Pontos[0]['z']:.2f}"
+    assert "banda_dist_PK 0+000" in textos           # distâncias por célula
+    assert textos["banda_dist_PK 0+000"] == "50 m"
+    declive = textos.get("banda_declive_PK 0+000", "")
+    assert "%" in declive                            # célula válida com i%
+    assert "bandas 3" in vista.Resumo
+
+
+def test_geometria_celula_com_falha_mostra_travessao():
+    """O intervalo SEM dados válidos fica declive=None → «—» na banda;
+    um intervalo parcialmente válido mostra a média do que há."""
+    pontos = _amostra_plana()
+    for p in pontos[0:6]:                            # falha total em 0-50
+        p["z"] = None
+    folha = geometria_folha(pontos, i_est=50.0, i_cota=5.0)
+    with_falha = [c for c in folha["celulas"] if c["declive"] is None]
+    assert with_falha and with_falha[0]["estacao0"] == 0.0
+    assert with_falha[0]["razao"] is None
+    assert all(c["declive"] is not None              # 50-100 tem dados
+               for c in folha["celulas"] if c["estacao0"] == 50.0)
+
+
+def test_escala_grafica_e_tira_de_titulo(doc, cena):
+    perfil = cena
+    vista = criar_vista(doc, perfil)
+    doc.recompute()
+    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
+    textos = {t.Label: t.Text[0] for t in grupo.Group}
+    assert "escala_0" in textos and "escala_fim" in textos
+    assert textos["escala_0"] == "0"
+    for chave in ("titulo_projecto", "titulo_alinhamento", "titulo_data",
+                  "titulo_escala", "titulo_legenda"):
+        assert chave in textos
+    assert textos["titulo_escala"] == "1:1000 (×10)"
+    assert "escala_hv" in textos
+
+
+def test_posicao_aplicada_na_criacao(doc, cena):
+    vista = criar_vista(doc, cena, posicao=(10.0, -20.0, 5.0))
+    doc.recompute()
+    assert (vista.Posicao.x, vista.Posicao.y, vista.Posicao.z) == (
+        10.0, -20.0, 5.0)
+    bb = vista.Shape.BoundBox
+    assert bb.XMin == pytest.approx(10.0)            # folha ancorada lá
+    assert bb.YMin == pytest.approx(-20.0)
+
+
+def test_migracao_reacrescenta_propriedade_faltante(doc, cena):
+    vista = criar_vista(doc, cena)
+    doc.recompute()
+    vista.removeProperty("ComprimentoMinimoRotulo")
+    assert "ComprimentoMinimoRotulo" not in vista.PropertiesList
+    vista.Proxy.onDocumentRestored(vista)            # caminho da migração
+    assert vista.ComprimentoMinimoRotulo == pytest.approx(20.0)
