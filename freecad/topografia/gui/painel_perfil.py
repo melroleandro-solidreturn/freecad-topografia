@@ -8,9 +8,11 @@ cria o ``Perfil`` e, opcionalmente, a ``VistaPerfil`` (folha 2D
 estação × cota com escala e exagero).
 """
 import FreeCAD as App
+import numpy as np
 
 from ..i18n import tr
 from . import Painel, em_scroll
+from .selecao import ModoPicking, raio_de_clique, triangulo_sob_raio
 
 
 def e_polilinha(obj):
@@ -28,6 +30,87 @@ def candidatos(doc):
             [o for o in doc.Objects if e_tin(o)])
 
 
+def ponto_no_plano_y(origem, direcao, y: float):
+    """Ponto do raio no plano Y = y (puro); ``None`` se paralelo ou atrás."""
+    O = np.asarray(origem, dtype=float)
+    D = np.asarray(direcao, dtype=float)
+    if abs(D[1]) < 1e-12:
+        return None
+    t = (float(y) - O[1]) / D[1]
+    if t <= 1e-9:
+        return None
+    return tuple(O + t * D)
+
+
+def ponto_do_hit(vertices, triangulos, indice, origem, direcao):
+    """Ponto 3D do hit do raio no triângulo ``indice`` (Möller–Trumbore
+    num único triângulo; ``None`` se falhou a revalidação)."""
+    V = np.asarray(vertices, dtype=float)
+    T = np.asarray(triangulos, dtype=int)
+    O = np.asarray(origem, dtype=float)
+    D = np.asarray(direcao, dtype=float)
+    norma = float(np.linalg.norm(D))
+    if norma < 1e-12:
+        return None
+    D = D / norma
+    v0, v1, v2 = V[T[indice, 0]], V[T[indice, 1]], V[T[indice, 2]]
+    e1, e2 = v1 - v0, v2 - v0
+    p = np.cross(D, e2)
+    det = float(e1 @ p)
+    if abs(det) < 1e-12:
+        return None
+    inv = 1.0 / det
+    tt = O - v0
+    u = float(tt @ p) * inv
+    q = np.cross(tt, e1)
+    v = float(D @ q) * inv
+    t = float(e2 @ q) * inv
+    if u < -1e-9 or v < -1e-9 or u + v > 1 + 1e-9 or t <= 1e-9:
+        return None
+    return tuple(O + t * D)
+
+
+class ModoPosicaoFolha(ModoPicking):
+    """Um clique na vista escolhe o canto da folha (R8, pedido do
+    utilizador): raio do rato → hit na TIN (LOCAIS — o referencial
+    desenhado) ou, no vazio, no plano Y do valor actual do campo."""
+
+    def __init__(self, painel, tin, y_plano, view=None):
+        super().__init__(view)
+        self.painel = painel
+        self.y_plano = float(y_plano)
+        modelo = getattr(tin, "ModeloTIN", {}) or {}
+        vertices = np.asarray(modelo.get("vertices", []), dtype=float)
+        origem = np.asarray(modelo.get("origem", (0.0, 0.0, 0.0)),
+                            dtype=float)
+        if len(vertices):
+            vertices = vertices - origem          # LOCAIS: como o ModoTriangulos
+        self.vertices = vertices
+        self.triangulos = np.asarray(modelo.get("triangulos", []),
+                                     dtype=int)
+
+    def clique(self, pos, shift):
+        try:
+            origem, direcao = raio_de_clique(self.view, *pos)
+        except Exception:
+            return
+        ponto = None
+        if len(self.triangulos):
+            i = triangulo_sob_raio(self.vertices, self.triangulos,
+                                   origem, direcao)
+            if i is not None:
+                ponto = ponto_do_hit(self.vertices, self.triangulos, i,
+                                     origem, direcao)
+        if ponto is None:
+            ponto = ponto_no_plano_y(origem, direcao, self.y_plano)
+        if ponto is None:
+            return
+        self.fechar()
+        if self.ao_fechar is not None:
+            self.ao_fechar()
+        self.painel._aplica_ponto(ponto)
+
+
 class PainelPerfil(Painel):
     """Cria o objecto Perfil (e a VistaPerfil opcional)."""
 
@@ -35,9 +118,16 @@ class PainelPerfil(Painel):
         self.doc = doc or App.ActiveDocument or App.newDocument("Topografia")
         self.objecto_criado = None
         self.vista_criada = None
+        self.modo = None                    # captação da posição (se activa)
         self.form = self._criar_ui()
         self._ligar_sinais()
         self._pre_seleccionar()
+
+    def reject(self):
+        if self.modo is not None:
+            self.modo.fechar()
+            self.modo = None
+        return True
 
     # ------------------------------------------------------------------ UI
     def _criar_ui(self):
@@ -89,6 +179,12 @@ class PainelPerfil(Painel):
             linha_pos.addWidget(campo)
         folha.addRow(tr("Sheet position (X, Y, Z):"), caixa_pos)
 
+        self.botao_captura = QtWidgets.QPushButton(tr("Pick in 3D view"))
+        self.botao_captura.setToolTip(tr(
+            "Click a point in the 3D view to anchor the sheet there "
+            "(on the TIN, or on the Y-plane of the current field)"))
+        folha.addRow("", self.botao_captura)
+
         self.rotulo_aviso = QtWidgets.QLabel("")
         self.rotulo_aviso.setWordWrap(True)
 
@@ -126,12 +222,55 @@ class PainelPerfil(Painel):
         self.caixa_vista.toggled.connect(self._actualiza_folha)
         self.combo_tin.currentIndexChanged.connect(
             lambda _=0: self._preenche_posicao())
+        self.botao_captura.clicked.connect(lambda: self._inicia_captura())
         for campo in (self.pos_x, self.pos_y, self.pos_z):
             campo.valueChanged.connect(self._posicao_manual)
 
     def _posicao_manual(self, *_):
         """O utilizador tocou na posição: deixa de ser pré-preenchida."""
         self._posicao_editada = True
+
+    # ------------------------------------------------- posição via cursor
+    def _inicia_captura(self):
+        """Activa a escolha do canto da folha com um clique na vista 3D."""
+        tin = self._objecto(self.combo_tin)
+        try:
+            import FreeCADGui as Gui
+
+            view = Gui.ActiveDocument.ActiveView
+        except Exception:
+            view = None
+        if view is None or tin is None:
+            self.rotulo_aviso.setText(tr(
+                "[Topografia] a 3D view and a TIN are required to pick"))
+            return
+        self.modo = ModoPosicaoFolha(self, tin, self.pos_y.value(),
+                                     view=view)
+        self.modo.ao_fechar = self._termina_captura
+        if not self.modo.instalar():
+            self.modo = None
+            self.rotulo_aviso.setText(tr("Selection needs a 3D view"))
+            return
+        self.botao_captura.setEnabled(False)
+        self.rotulo_aviso.setText(tr(
+            "Click in the 3D view to place the sheet (ESC cancels)"))
+
+    def _termina_captura(self):
+        """Reactiva o botão (fim da captação — clique ou ESC)."""
+        self.botao_captura.setEnabled(True)
+
+    def _aplica_ponto(self, ponto):
+        """O ponto escolhido na vista torna-se o canto da folha."""
+        self._posicao_editada = True
+        for campo, valor in ((self.pos_x, ponto[0]), (self.pos_y, ponto[1]),
+                             (self.pos_z, ponto[2])):
+            campo.blockSignals(True)
+            campo.setValue(float(valor))
+            campo.blockSignals(False)
+        self.rotulo_aviso.setText("")
+        App.Console.PrintMessage(
+            f"[Topografia] {tr('sheet position')}: "
+            f"({ponto[0]:.3f}, {ponto[1]:.3f}, {ponto[2]:.3f})\n")
 
     def _preenche_posicao(self):
         """Pré-definição da posição da folha: ao lado do terreno (desvio

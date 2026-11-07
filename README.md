@@ -227,11 +227,17 @@ vistas Draft).
   etiquetas no recompute seguinte.
 - **Profile sheet (TechDraw)** (com uma vista seleccionada; também no
   menu de contexto): página A3 ISO com a vista de frente do perfil
-  (`DrawViewPart`) e as etiquetas sobrepostas (`DrawViewDraft`, mesma
-  escala e posição), selo preenchido (título = projecto, nº de desenho
-  = alinhamento, data, escala) e legenda; a página ajusta a escala ao
-  A3 (a folha 3D mantém a escala real). Exportação **PDF/SVG vetorial**
-  pela GUI (`exporta_pdf`/`exporta_svg` em `gui/folha_perfil.py`).
+  (`DrawViewPart`), os rótulos como **anotações nativas posicionadas**
+  (mapeamento mundo→página determinístico — o `DrawViewDraft` não
+  entrega os textos nesta build, verificado em GUI offscreen), selo
+  preenchido (título = projecto, nº de desenho = alinhamento, data,
+  escala) e legenda; a página ajusta a escala ao A3 (a folha 3D mantém
+  a escala real). Exportação **PDF/SVG vetorial** pela GUI
+  (`exporta_pdf`/`exporta_svg` em `gui/folha_perfil.py`). Limitação do
+  fallback: os rótulos de declive saem horizontais na página (anotação
+  não roda); no 3D ficam rodados com o traçado. A posição da folha
+  escolhe-se também **com um clique na vista 3D** («Pick in 3D view»:
+  hit na TIN ou no plano Y do valor actual; ESC cancela).
 
 ## Testes
 
@@ -239,7 +245,7 @@ Correr dentro do FreeCADCmd (build 26.3-dev deste clone):
 
 ```bash
 /mnt/hypatia/FreeCAD/build/debug/bin/FreeCADCmd tests/run_all.py
-# 283 passed: csv_io, chaves, triangulação (prioridades/cruzamentos),
+# 287 passed: csv_io, chaves, triangulação (prioridades/cruzamentos),
 #             objectos, pontos na árvore (pasta Points, edição, Corte,
 #             PontosAlterados, nomes Codigo_Numero, superfície sem pontos
 #             de corte, delete, save-reopen), polilinhas (protocolo,
@@ -253,7 +259,7 @@ Correr dentro do FreeCADCmd (build 26.3-dev deste clone):
 #             interp_z, falhas fora da superfície, parametricidade,
 #             folha 2D com bandas/escala gráfica/título, etiquetas
 #             idempotentes, notáveis e declives, folha TechDraw com
-#             selo, save-reopen)
+#             selo e rótulos nativos, posição via cursor, save-reopen)
 ```
 
 O teste de handoff (`tests/test_prw_handoff.py`) prova que a TIN deste módulo
