@@ -17,6 +17,7 @@ from freecad.topografia.gui.exportar_landxml import (
     nome_ficheiro,
 )
 from freecad.topografia.gui.painel_importacao import PainelImportacao
+from freecad.topografia.gui.painel_perfil import PainelPerfil
 from freecad.topografia.gui.painel_terraplenagem import (
     PainelTerraplenagem,
     candidatos,
@@ -285,3 +286,60 @@ def test_viewprovider_curvas_importavel_e_tolera_dummy(qapp):
 
     aplica_estilo_curvas(_V())  # não levanta fora da GUI
     assert ViewProviderCurvas.getDefaultDisplayMode(None) == "Default"
+
+
+# ------------------------------------------------------------- painel perfil
+def _polilinha_eixo(doc, lev):
+    from freecad.topografia.objetos.polilinha import criar_polilinha
+
+    eixo = ["1", "8", "15", "22", "29", "36", "43", "50", "57", "64", "71"]
+    return criar_polilinha(doc, [(lev.Name, c, "v") for c in eixo])
+
+
+def test_perfil_varredura_encontra_polilinha_e_tin(qapp, doc, dados):
+    from freecad.topografia.gui.painel_perfil import candidatos as cand_perfil
+
+    lev = _levantamento(doc, dados)
+    tin = _tin(doc, lev)
+    polilinha = _polilinha_eixo(doc, lev)
+    doc.recompute()
+    polilinhas, tins = cand_perfil(doc)
+    assert [o.Name for o in polilinhas] == [polilinha.Name]
+    assert [o.Name for o in tins] == [tin.Name]
+
+
+def test_perfil_painel_cria_perfil_e_vista(qapp, doc, dados):
+    lev = _levantamento(doc, dados)
+    _tin(doc, lev)
+    _polilinha_eixo(doc, lev)
+    doc.recompute()
+    painel = PainelPerfil(doc)
+    assert painel.combo_polilinha.count() == 1
+    assert painel.combo_tin.count() == 1
+    assert painel.campo_intervalo.value() == 10.0
+
+    assert painel.criar() is True
+    perfil = painel.objecto_criado
+    assert getattr(perfil.Proxy, "Type", "") == "Topografia::Perfil"
+    assert "estacoes=" in perfil.Estatisticas
+    vista = painel.vista_criada
+    assert vista is not None and "folha" in vista.Resumo
+
+    # sem a vista pedida, só o perfil é criado
+    painel.caixa_vista.setChecked(False)
+    assert painel.campo_escala.isEnabled() is False
+    assert painel.criar() is True
+    segunda = painel.objecto_criado
+    assert segunda is not perfil and segunda.Label == "PERF2"
+    painel.objecto_criado = None
+    painel.caixa_vista.setChecked(True)
+    assert painel.campo_escala.isEnabled() is True
+    assert painel.accept() is True
+
+
+def test_perfil_sem_entradas_avisa_e_nao_cria(qapp, doc):
+    painel = PainelPerfil(doc)
+    assert painel.rotulo_aviso.text() != ""
+    assert painel.criar() is False
+    assert painel.objecto_criado is None
+    assert painel.accept() is False

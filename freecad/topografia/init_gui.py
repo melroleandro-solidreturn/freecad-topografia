@@ -178,6 +178,27 @@ class CmdFolhaPlanta:
             f"({len(pagina.Views)} {tr('views')})\n")
 
 
+class CmdPerfil:
+    """Perfil longitudinal do terreno ao longo de uma Polilinha (R8)."""
+
+    def GetResources(self):
+        return {
+            "MenuText": tr("Terrain profile along polyline"),
+            "ToolTip": tr("Sample terrain elevations along a polyline alignment "
+                          "at fixed station intervals; optional 2D sheet"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "perfil.svg"),
+            "Accel": "T,F",
+        }
+
+    def IsActive(self):
+        return True
+
+    def Activated(self):
+        from freecad.topografia.gui.painel_perfil import PainelPerfil
+
+        _abre_painel(PainelPerfil())
+
+
 class CmdEditarPontos:
     """Tabela editável dos pontos de um Levantamento."""
 
@@ -363,6 +384,7 @@ class TopografiaWorkbench(Gui.Workbench):
             "Topografia_EtiquetasCurvas",
             "Topografia_EtiquetasPontos",
             "Topografia_FolhaPlanta",
+            "Topografia_Perfil",
             "Topografia_Terraplenagem",
             "Topografia_ExportarLandXML",
         ])
@@ -378,6 +400,7 @@ class TopografiaWorkbench(Gui.Workbench):
             "Topografia_EtiquetasCurvas",
             "Topografia_EtiquetasPontos",
             "Topografia_FolhaPlanta",
+            "Topografia_Perfil",
             "Topografia_Terraplenagem",
             "Topografia_ExportarLandXML",
         ])
@@ -428,6 +451,7 @@ Gui.addCommand("Topografia_CurvasDeNivel", CmdCurvasDeNivel())
 Gui.addCommand("Topografia_EtiquetasCurvas", CmdEtiquetasCurvas())
 Gui.addCommand("Topografia_EtiquetasPontos", CmdEtiquetasPontos())
 Gui.addCommand("Topografia_FolhaPlanta", CmdFolhaPlanta())
+Gui.addCommand("Topografia_Perfil", CmdPerfil())
 Gui.addCommand("Topografia_Terraplenagem", CmdTerraplenagem())
 Gui.addCommand("Topografia_ExportarLandXML", CmdExportarLandXML())
 Gui.addWorkbench(TopografiaWorkbench())
