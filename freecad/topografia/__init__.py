@@ -11,4 +11,4 @@ Convenção de unidades e coordenadas:
 - isto mitiga a precisão float do kernel Mesh com coordenadas UTM grandes.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

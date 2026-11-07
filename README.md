@@ -18,6 +18,9 @@ levantamento codificado disperso com breaklines e CSV pt-PT.
 | `freecad/topografia/objetos/polilinha.py` | Objecto `Part::FeaturePython` **por polilinha** (item próprio na árvore, dentro da pasta **"Polylines"** do Levantamento): linhas entre pontos e **arcos de 3 pontos** (vértice de passagem), referências estáveis `(levantamento, chave, v\|m)` que sobrevivem à regeneração dos pontos; paramétrico (a cota dos pontos move o traço); **`LinhaDeCorte`** classifica os seus pontos como corte; `MaquinaPolilinha` implementa o protocolo de captação (normal · arco armado · arco pendente) |
 | `freecad/topografia/objetos/breaklines.py` | Objecto `Part::FeaturePython` com as breaklines desenhadas: polilinhas por referências estáveis `(levantamento, chave)`, `MapaArestas` para a selecção de segmentos (R4), edição em lote (apagar/dividir, prioridade, activa) |
 | `freecad/topografia/objetos/curvas.py` | Objecto `Part::FeaturePython`: curvas de nível paramétricas (intervalo principal/intercalar), regeneram ao recomputar |
+| `freecad/topografia/perfis.py` | Motor puro dos perfis (R8): arco de 3 pontos analítico (o mesmo do `Part.Arc`, validado por cross-check), estações globais ao longo do traçado e amostragem baricêntrica da TIN com **índice espacial por grelha** (mesma matemática do `interp_z`, O(1) por consulta) |
+| `freecad/topografia/objetos/perfil.py` | Objecto `Part::FeaturePython`: **perfil longitudinal do terreno** ao longo de uma `Polilinha` sobre a `TIN` — amostra a cota por estação (intervalo configurável), `Pontos` absolutos persistidos, polilinha 3D partida nas falhas (estações fora da superfície, contadas em `Estatisticas`) |
+| `freecad/topografia/objetos/vista_perfil.py` | Objecto `Part::FeaturePython`: **folha do perfil** em plano X-Z isolado — escala 1:N com exagero ×k, moldura, grelha de estações/cotas (com cap de densidade) e etiquetas Draft idempotentes em notação quilométrica |
 
 ## Convenções
 
@@ -61,7 +64,7 @@ para `~/.local/share/FreeCAD/<versão>/Mod/Topografia`. O `Init.py` faz o
 bootstrap do namespace `freecad.topografia` e é seguro em consola
 (FreeCADCmd); o `InitGui.py` regista o workbench **Topografia** com os
 comandos: Import survey (CSV), Create terrain TIN, Contour lines,
-Earthworks e Export LandXML — interface em inglês com catálogo pt-PT
+Terrain profile, Earthworks e Export LandXML — interface em inglês com catálogo pt-PT
 (`freecad/topografia/resources/translations/`). Os comandos principais
 abrem painéis de tarefa: o de importação mostra pré-visualização live
 com o próprio motor (mapeamento/delimitador/decimal detectados e
@@ -189,13 +192,37 @@ vistas Draft).
   `Breaklines` do documento — os marcados entram na malha com a
   prioridade definida.
 
+### Perfil longitudinal do terreno (R8)
+
+- **Terrain profile along polyline** (`T,F`): painel que varre o
+  documento por Polilinhas (os alinhamentos) e TINs (o mesmo teste
+  `ModeloTIN` da terraplenagem), com pré-selecção pela selecção
+  actual, intervalo de amostragem (0,1–500 m, pré-definido 10) e vista
+  2D opcional (escala horizontal 1:N e exagero vertical ×k).
+- O objecto `Perfil` é paramétrico: liga `Polilinha` e `TIN` por
+  links — editar a cota de um ponto do levantamento, a polilinha, os
+  parâmetros da TIN ou o intervalo re-amostra no recompute.
+  `Pontos` guarda `[{estacao, x, y, z}]` absolutos (`z=None` nas
+  falhas); a `Shape` é a polilinha 3D em locais, **partida nas
+  falhas** (estações fora da superfície, contadas em `Estatisticas` e
+  avisadas na consola). O arco de 3 pontos da polilinha é respeitado
+  (o motor reproduz o arco do `Part.Arc`, com cross-check nos testes)
+  e uma polilinha fechada é percorrida com o fecho incluído.
+- A `VistaPerfil` desenha a folha num plano X-Z isolado (mm): linha do
+  terreno, moldura, grelha de estações (notação quilométrica `0+050`)
+  e de cotas; as etiquetas Draft são **idempotentes** (recomputar
+  nunca duplica) e a grelha dobra os intervalos acima de 400 linhas
+  (assinado no `Resumo`). Apagar o Perfil na árvore arrasta as vistas
+  e as suas etiquetas; por consola (`doc.removeObject`) as vistas
+  ficam vazias e limpam as etiquetas no recompute seguinte.
+
 ## Testes
 
 Correr dentro do FreeCADCmd (build 26.3-dev deste clone):
 
 ```bash
 /mnt/hypatia/FreeCAD/build/debug/bin/FreeCADCmd tests/run_all.py
-# 227 passed: csv_io, chaves, triangulação (prioridades/cruzamentos),
+# 257 passed: csv_io, chaves, triangulação (prioridades/cruzamentos),
 #             objectos, pontos na árvore (pasta Points, edição, Corte,
 #             PontosAlterados, nomes Codigo_Numero, superfície sem pontos
 #             de corte, delete, save-reopen), polilinhas (protocolo,
@@ -204,18 +231,26 @@ Correr dentro do FreeCADCmd (build 26.3-dev deste clone):
 #             snapshot), curvas, terraplenagem, LandXML round-trip,
 #             handoff CorridorRoad, painéis da GUI, picking (raio),
 #             máscara de triângulos, integração R1→R7, docs antigos,
-#             hover do código do ponto (cache, tolerância, gestor)
+#             hover do código do ponto (cache, tolerância, gestor),
+#             perfis (arco vs Part.Arc, estações, índice espacial ≡
+#             interp_z, falhas fora da superfície, parametricidade,
+#             folha 2D com etiquetas idempotentes, save-reopen)
 ```
 
 O teste de handoff (`tests/test_prw_handoff.py`) prova que a TIN deste módulo
 alimenta directamente o `TinSamplingService` do CorridorRoad via `TINSurface`
 — a integração decidida no gate da Fase 0, sem ficheiro intermédio.
 
-## Limitações conhecidas (v0.1.0)
+## Limitações conhecidas (v0.2.0)
 
 - Um objecto documento por ponto: levantamentos muito grandes (>5000
   pontos, aviso na consola) tornam o ficheiro e a árvore pesados — o
   mesmo trade-off das etiquetas de pontos (3 objectos por ponto).
+- O perfil só aceita alinhamentos `Polilinha` do próprio workbench e
+  superfícies `TIN` (o `ModeloTIN`); malhas importadas de fora e
+  alinhamentos CorridorRoad ficam para iterações seguintes. A vista 2D
+  é geometria num plano isolado (não é folha TechDraw) e a grelha
+  dobra os intervalos acima de 400 linhas em vez de recusar.
 - Os objectos `Ponto` removidos por consola (`doc.removeObject`) sem
   escrita no `Model` são recriados no próximo recompute do Levantamento
   (o dado nunca se perde); o caminho suportado é o `Del` na GUI ou os

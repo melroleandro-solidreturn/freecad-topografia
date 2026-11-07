@@ -14,9 +14,17 @@
         <source>0 = to the end</source>
         <translation>0 = até ao fim</translation>
     </message>
+    <message>
+        <source>A polyline over survey points and a TIN are required (draw the polyline and create the TIN first).</source>
+        <translation>É preciso uma polilinha sobre pontos do levantamento e uma TIN (desenhe primeiro a polilinha e crie a TIN).</translation>
+    </message>
     <message><source>A3 page with the top view of the contours and a code legend</source><translation>Página A3 com a vista de topo das curvas e legenda de códigos</translation></message><message><source>Add point</source><translation>Adicionar ponto</translation></message><message>
         <source>Add…</source>
         <translation>Adicionar…</translation>
+    </message>
+    <message>
+        <source>Alignment (polyline):</source>
+        <translation>Alinhamento (polilinha):</translation>
     </message>
     <message>
         <source>Alignment:</source>
@@ -51,8 +59,16 @@
         <translation>O CorridorRoad não está instalado: não é possível avaliar alinhamento e perfil.</translation>
     </message>
     <message>
+        <source>Create 2D view (station × elevation)</source>
+        <translation>Criar vista 2D (estação × cota)</translation>
+    </message>
+    <message>
         <source>Create earthworks</source>
         <translation>Criar terraplenagem</translation>
+    </message>
+    <message>
+        <source>Create profile</source>
+        <translation>Criar perfil</translation>
     </message>
     <message>
         <source>Create terrain TIN</source>
@@ -115,6 +131,10 @@
         <translation>Linha de cabeçalho:</translation>
     </message>
     <message>
+        <source>Horizontal scale 1:</source>
+        <translation>Escala horizontal 1:</translation>
+    </message>
+    <message>
         <source>Import coded survey points (CSV/TXT); creates a Levantamento object</source>
         <translation>Importa pontos topográficos com código (CSV/TXT); cria um objecto Levantamento</translation>
     </message>
@@ -171,6 +191,14 @@
         <translation>Remover</translation>
     </message>
     <message>
+        <source>Sample terrain elevations along a polyline alignment at fixed station intervals; optional 2D sheet</source>
+        <translation>Amostra as cotas do terreno ao longo de uma polilinha a intervalos de estação fixos; vista 2D opcional</translation>
+    </message>
+    <message>
+        <source>Sampling interval:</source>
+        <translation>Intervalo de amostragem:</translation>
+    </message>
+    <message>
         <source>Section parameters are edited in the property editor (lane width, slopes, pavement…)</source>
         <translation>Os parâmetros da secção editam-se no editor de propriedades (faixa, taludes, pavimento…)</translation>
     </message>
@@ -211,8 +239,20 @@
         <translation>Terreno (TIN):</translation>
     </message>
     <message>
+        <source>Terrain profile along polyline</source>
+        <translation>Perfil do terreno ao longo da polilinha</translation>
+    </message>
+    <message>
+        <source>Vertical exaggeration:</source>
+        <translation>Exagero vertical:</translation>
+    </message>
+    <message>
         <source>Yes</source>
         <translation>Sim</translation>
+    </message>
+    <message>
+        <source>[Topografia] a polyline and a TIN are required</source>
+        <translation>[Topografia] é precisa uma polilinha e uma TIN</translation>
     </message>
     <message>
         <source>[Topografia] check at least one survey</source>
