@@ -95,10 +95,10 @@ def _texto_declive(declive, razao) -> str:
     return texto
 
 
-def geometria_folha(pontos, escala_h=1000.0, exagero=10, i_est=50.0,
+def geometria_folha(pontos, escala_h=1.0, exagero=10, i_est=50.0,
                     i_cota=5.0, maximo_linhas=MAXIMO_LINHAS_GRELHA,
                     minimo_rotulo=MINIMO_ROTULO_PREDEFINIDO):
-    """Geometria da folha em mm (pura, sem FreeCAD — agnóstica do plano).
+    """Geometria da folha em unidades de desenho (pura; a 1:1 = metros).
 
     Devolve ``None`` sem cotas; caso contrário, além das chaves
     históricas (``largura``, ``altura``, ``estacoes``, ``cotas``,
@@ -133,8 +133,8 @@ def geometria_folha(pontos, escala_h=1000.0, exagero=10, i_est=50.0,
         i_cota *= 2.0
         dilatado = True
 
-    k_h = 1000.0 / escala_h                       # m reais -> mm de folha
-    k_v = k_h * exagero                           # m de cota -> mm (com exagero)
+    k_h = 1.0 / escala_h        # m reais -> unidades de desenho (1:N; 1:1 = tamanho real)
+    k_v = k_h * exagero                           # m de cota (com exagero)
     largura = (est_fim - est0) * k_h
     altura = (z_topo - z_base) * k_v
 
@@ -317,8 +317,9 @@ class VistaPerfil:
 
         obj.addProperty(
             "App::PropertyFloat", "EscalaHorizontal", "Folha",
-            "Escala horizontal 1:N (p.ex. 1000 = 1:1000)"
-        ).EscalaHorizontal = 1000.0
+            "Escala horizontal 1:N em unidades de desenho "
+            "(1:1 = folha do tamanho real do perfil)"
+        ).EscalaHorizontal = 1.0
 
         obj.addProperty(
             "App::PropertyIntegerConstraint", "ExageroVertical", "Folha",
@@ -462,7 +463,8 @@ class VistaPerfil:
         obj.Shape = Part.Shape()          # a grelha vive nos filhos Draft
         self._sincroniza_filhos(obj, linhas, textos, v)
         self._remove_grupo_antigo(obj)
-        obj.Resumo = (f"folha {folha['largura']:.0f}×{folha['altura']:.0f} mm · "
+        obj.Resumo = (f"folha {folha['largura']:.1f}×{folha['altura']:.1f} · "
+                      f"1:{obj.EscalaHorizontal:g} (×{int(obj.ExageroVertical)}) · "
                       f"estações {len(folha['estacoes'])} · "
                       f"cotas {len(folha['cotas'])} · bandas 3 · "
                       f"filhos {len(linhas) + len(textos)}"
@@ -551,8 +553,8 @@ def limpar(obj) -> None:
         doc.removeObject(grupo.Name)
 
 
-def criar_vista(doc, perfil, escala=1000.0, exagero=10, posicao=None):
-    """Cria a VistaPerfil ligada ao Perfil (opcionalmente posicionada)."""
+def criar_vista(doc, perfil, escala=1.0, exagero=10, posicao=None):
+    """Cria a VistaPerfil ligada ao Perfil (escala 1:N; 1 = tamanho real)."""
     obj = doc.addObject("Part::FeaturePython", "VistaPerfil")
     VistaPerfil(obj)
     obj.Perfil = perfil

@@ -42,11 +42,16 @@ def test_formato_estacao_quilometrica():
 
 
 def test_geometria_folha_metricas_da_folha():
-    folha = geometria_folha(_amostra_plana(), escala_h=1000.0, exagero=10,
+    folha = geometria_folha(_amostra_plana(), escala_h=1.0, exagero=10,
                             i_est=50.0, i_cota=5.0)
     assert folha is not None
-    assert folha["largura"] == pytest.approx(100.0)      # 100 m a 1:1000
-    assert folha["altura"] == pytest.approx(50.0)        # 5 m ×10 a 1:1000
+    assert folha["k_h"] == pytest.approx(1.0)
+    assert folha["largura"] == pytest.approx(100.0)      # 100 m a 1:1
+    assert folha["altura"] == pytest.approx(50.0)        # 5 m ×10
+    # a 1:10 a folha encolhe 10×
+    fina = geometria_folha(_amostra_plana(), escala_h=10.0, exagero=10,
+                           i_est=50.0, i_cota=5.0)
+    assert fina["largura"] == pytest.approx(10.0)
     assert folha["estacoes"] == [0.0, 50.0, 100.0]
     assert folha["cotas"] == [100.0, 105.0]
     assert folha["dilatado"] is False

@@ -31,7 +31,12 @@ def candidatos(doc):
 
 
 def ponto_no_plano_z(origem, direcao, z: float = 0.0):
-    """Ponto do raio no plano Z = z (puro); ``None`` se paralelo ou atrás."""
+    """Ponto do raio no plano Z = z (puro); ``None`` se paralelo ou atrás.
+
+    Não é o fallback do «Pick in 3D view»: em perspectiva um clique no
+    vazio intersecta o plano a centenas de metros do que se VÊ — usa-se
+    o ponto FOCAL sob o cursor (o sítio visual do clique).
+    """
     O = np.asarray(origem, dtype=float)
     D = np.asarray(direcao, dtype=float)
     if abs(D[2]) < 1e-12:
@@ -72,8 +77,10 @@ def ponto_do_hit(vertices, triangulos, indice, origem, direcao):
 
 class ModoPosicaoFolha(ModoPicking):
     """Um clique na vista escolhe o canto da folha (R8, pedido do
-    utilizador): raio do rato → hit na TIN (LOCAIS — o referencial
-    desenhado) ou, no vazio, no plano XY a z=0 (a folha vive deitada)."""
+    utilizador). Hit na TIN → (x, y) do ponto tocado; clique no vazio →
+    o PONTO FOCAL sob o cursor (o sítio visual do clique — o plano z=0
+    ao longo do raio ficaria a centenas de metros). A folha vive
+    deitada no plano XY: só X e Y interessam (z=0)."""
 
     def __init__(self, painel, tin, view=None):
         super().__init__(view)
@@ -89,25 +96,28 @@ class ModoPosicaoFolha(ModoPicking):
                                      dtype=int)
 
     def clique(self, pos, shift):
+        ponto = None
         try:
             origem, direcao = raio_de_clique(self.view, *pos)
+            if len(self.triangulos):
+                i = triangulo_sob_raio(self.vertices, self.triangulos,
+                                       origem, direcao)
+                if i is not None:
+                    ponto = ponto_do_hit(self.vertices, self.triangulos, i,
+                                         origem, direcao)
         except Exception:
-            return
-        ponto = None
-        if len(self.triangulos):
-            i = triangulo_sob_raio(self.vertices, self.triangulos,
-                                   origem, direcao)
-            if i is not None:
-                ponto = ponto_do_hit(self.vertices, self.triangulos, i,
-                                     origem, direcao)
+            ponto = None
         if ponto is None:
-            ponto = ponto_no_plano_z(origem, direcao, 0.0)
-        if ponto is None:
-            return
+            try:                      # vazio: onde o cursor ESTÁ a apontar
+                focal = self.view.getPoint(int(round(pos[0])),
+                                            int(round(pos[1])))
+                ponto = (focal.x, focal.y, 0.0)
+            except Exception:
+                return
         self.fechar()
         if self.ao_fechar is not None:
             self.ao_fechar()
-        self.painel._aplica_ponto(ponto)
+        self.painel._aplica_ponto((ponto[0], ponto[1], 0.0))
 
 
 class PainelPerfil(Painel):
@@ -153,9 +163,11 @@ class PainelPerfil(Painel):
         self.caixa_vista.setChecked(True)
         folha = QtWidgets.QFormLayout()
         self.campo_escala = QtWidgets.QDoubleSpinBox()
-        self.campo_escala.setRange(100.0, 100000.0)
+        self.campo_escala.setRange(1.0, 100000.0)
         self.campo_escala.setDecimals(0)
-        self.campo_escala.setValue(1000.0)
+        self.campo_escala.setValue(1.0)
+        self.campo_escala.setToolTip(tr(
+            "1:1 draws the sheet at the real profile size"))
         self.campo_exagero = QtWidgets.QSpinBox()
         self.campo_exagero.setRange(1, 50)
         self.campo_exagero.setValue(10)

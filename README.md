@@ -211,23 +211,29 @@ vistas Draft).
   e uma polilinha fechada é percorrida com o fecho incluído.
 - A `VistaPerfil` é **o objecto perfil posicionável no desenho**:
   folha deitada no **plano XY a z=0** (estações ao longo de +X, cotas
-  ao longo de +Y com exagero ×k, âncora no `Posicao` — campos X/Y/Z no
-  painel, pré-definidos ao lado da TIN, ou **um clique na vista 3D**
-  com «Pick in 3D view»: hit na TIN ou no plano a z=0; ESC cancela).
-  A grelha é **feita de objectos de desenho directamente**: cada traço
-  é um **Draft Line** e cada rótulo um **Draft Text**, **filhos do
-  objecto** (aninhados na árvore, seleccionáveis/editáveis um a um),
-  sincronizados de forma **idempotente** por Label — recomputar nunca
-  duplica; editar o levantamento, o intervalo ou a escala regenera-os.
-  Conteúdo: moldura, grelha de estações (`PK 0+050`) e cotas, linha do
-  terreno partida nas falhas, **bandas de dados** por estação-mestre
-  (cotas interpoladas, distâncias, declive médio `−2.50% · 1:40`),
-  **escala gráfica** segmentada, **tira de título** com legenda e
-  escala H:V, **cotas notáveis** (início/fim/extremos locais, lados
-  alternados com líder) e **rótulos de declive** rodados com o traçado
-  (ângulo visual com exagero, ±60°) nos segmentos ≥
-  `ComprimentoMinimoRotulo` (20 m). A densidade é limitada (grelha
-  ≤ 400 linhas, dobrando intervalos — assinado no `Resumo`). Apagar a
+  ao longo de +Y com exagero ×k), âncora no `Posicao` — campos X/Y/Z
+  no painel, pré-definidos ao lado da TIN, ou **um clique na vista 3D**
+  com «Pick in 3D view» (hit na TIN ou, no vazio, o ponto FOCAL sob o
+  cursor — nunca o plano z=0 ao longo do raio, que em perspectiva cai
+  a centenas de metros; ESC cancela). A **escala é 1:N em unidades de
+  desenho com defeito 1:1** (a folha sai do tamanho real do perfil;
+  1:10 encolhe-a 10×). A grelha é **feita de objectos de desenho
+  directamente**: cada traço é um **Draft Line** e cada rótulo um
+  **Draft Text**, **filhos do objecto** (aninhados na árvore,
+  seleccionáveis/editáveis um a um), sincronizados de forma
+  **idempotente** por Label — recomputar nunca duplica; editar o
+  levantamento, o intervalo ou a escala regenera-os. Conteúdo: moldura,
+  grelha de estações (`PK 0+050`) e cotas, linha do terreno partida nas
+  falhas, **bandas de dados** por estação-mestre (cotas interpoladas,
+  distâncias, declive médio `−2.50% · 1:40`), **escala gráfica**
+  segmentada, **tira de título** com legenda e escala H:V, **cotas
+  notáveis** (início/fim/extremos locais, lados alternados com líder)
+  e **rótulos de declive** rodados com o traçado (ângulo visual com
+  exagero, ±60°) nos segmentos ≥ `ComprimentoMinimoRotulo` (20 m). A
+  densidade é limitada (grelha ≤ 400 linhas, dobrando intervalos —
+  assinado no `Resumo`). **Nota de visibilidade**: a folha vive a z=0 —
+  se a posicionares SOBRE o terreno, a malha oculta-a parcialmente
+  (coloca ao lado, como a pré-definição, ou esconde a TIN). Apagar a
   vista arrasta os filhos; apagar o Perfil arrasta as vistas.
 - O TechDraw **saiu** (v0.4.0): a folha vive inteiramente no desenho —
   a vista de planta A3 (curvas) mantém-se inalterada.

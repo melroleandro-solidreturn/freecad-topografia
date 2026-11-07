@@ -352,6 +352,9 @@ def test_perfil_posicao_pre_definida_e_aplicada(qapp, doc, dados):
     doc.recompute()
     painel = PainelPerfil(doc)
     bb = tin.Mesh.BoundBox
+    assert painel.campo_escala.value() == pytest.approx(1.0)  # 1:1 por defeito
+    painel.campo_escala.setValue(1.0)            # mínimo aceito (antes 100)
+    assert painel.campo_escala.value() == pytest.approx(1.0)
     assert painel.pos_x.value() == pytest.approx(bb.XMin)
     assert painel.pos_y.value() == pytest.approx(
         bb.YMin - (bb.YLength + 50.0))
