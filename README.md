@@ -11,9 +11,12 @@ levantamento codificado disperso com breaklines e CSV pt-PT.
 |---|---|
 | `freecad/topografia/csv_io.py` | Importador CSV/TXT: detecção automática de delimitador (`;` `,` tab `|`) e decimal (`,`/`.`), cabeçalhos PT/EN (`ponto;codigo;X;Y;cota`, `point,code,easting,northing,elevation`, …), mapeamento forçado por índices, **linhas rejeitadas com nº e motivo (zero perda silenciosa)**, utf-8-sig/latin-1 |
 | `freecad/topografia/chaves.py` | Chaves de descrição (Description Keys): padrão → grupo/cor/breakline (`EP*` casa `EP`, `EP2`, …) |
-| `freecad/topografia/triangulacao.py` | Delaunay (scipy) de pontos dispersos + **breaklines impostas**: atracamento de vértices colineares, densificação adaptativa, recuperação de arestas por flips, filtro opcional de aresta máxima |
-| `freecad/topografia/objetos/levantamento.py` | Objecto `Points::FeaturePython`: `Model` com pontos absolutos (E,N,cota)+número+código; geometria LOCAL; origem absoluta em `Geolocalizacao` |
-| `freecad/topografia/objetos/tin.py` | Objecto `Mesh::FeaturePython`: breaklines automáticas por código (pontos ordenados por número), `ModeloTIN` persistível (vértices/triângulos absolutos) para handoff (p.ex. CorridorRoad) |
+| `freecad/topografia/triangulacao.py` | Delaunay (scipy) de pontos dispersos + **breaklines impostas**: atracamento de vértices colineares, densificação adaptativa, recuperação de arestas por flips, **resolução de cruzamentos por prioridade**, filtro opcional de aresta máxima com isenções por prioridade |
+| `freecad/topografia/objetos/levantamento.py` | Objecto `Points::FeaturePython`: `Model` com pontos absolutos (E,N,cota)+número+código(+prioridade opcional); geometria LOCAL; origem absoluta em `Geolocalizacao` |
+| `freecad/topografia/objetos/ponto.py` | Objecto `Part::FeaturePython` **por ponto**, aninhado na árvore dentro da pasta **"Points"** (um `Topografia::GrupoPontos` por levantamento — Show/Hide aplica-se ao conjunto): espelha a entrada do `Model` com `Numero`, `Codigo`, `E`/`N`, `Z`/cota, `Prioridade` e `Corte` (bool corte/aterro) editáveis no editor de propriedades; **Internal Name e Label = `Codigo_Numero`** (o tipo identifica-se directamente na árvore); selecção bidirecional desenho↔árvore; `Del` remove o ponto do levantamento; `PontosAlterados` no Levantamento sinaliza alterações e alerta para a reconstrução das TINs |
+| `freecad/topografia/objetos/tin.py` | Objecto `Mesh::FeaturePython`: breaklines automáticas por código **ou desenhadas** (`Breaklines`), `ModeloTIN` persistível (vértices/triângulos absolutos) para handoff (p.ex. CorridorRoad), máscara/prioridade de triângulos por centroide, **`IgnorarCorte`** (recalcular sem os pontos `Corte=True`) |
+| `freecad/topografia/objetos/polilinha.py` | Objecto `Part::FeaturePython` **por polilinha** (item próprio na árvore, dentro da pasta **"Polylines"** do Levantamento): linhas entre pontos e **arcos de 3 pontos** (vértice de passagem), referências estáveis `(levantamento, chave, v\|m)` que sobrevivem à regeneração dos pontos; paramétrico (a cota dos pontos move o traço); **`LinhaDeCorte`** classifica os seus pontos como corte; `MaquinaPolilinha` implementa o protocolo de captação (normal · arco armado · arco pendente) |
+| `freecad/topografia/objetos/breaklines.py` | Objecto `Part::FeaturePython` com as breaklines desenhadas: polilinhas por referências estáveis `(levantamento, chave)`, `MapaArestas` para a selecção de segmentos (R4), edição em lote (apagar/dividir, prioridade, activa) |
 | `freecad/topografia/objetos/curvas.py` | Objecto `Part::FeaturePython`: curvas de nível paramétricas (intervalo principal/intercalar), regeneram ao recomputar |
 
 ## Convenções
@@ -24,6 +27,16 @@ levantamento codificado disperso com breaklines e CSV pt-PT.
 - **Breaklines por código**: os pontos de um código, ordenados por número de
   ponto, formam UMA polilinha (prática de levantamento sequencial). Use
   códigos distintos por linha (`LE_E`/`LE_D`, não `LE` para ambas as margens).
+- **Breaklines desenhadas** (R2–R5): polilinhas por selecção sequencial de
+  pontos no desenho; referenciam os pontos por chave estável do `Model`
+  (sobrevivem a reordenações/edições; ponto apagado = vértice omitido).
+- **Prioridades (0–9, R7)**: breakline — ordena a imposição e decide a cota
+  do vértice de partilha nos cruzamentos (a de prioridade mais alta manda;
+  trocar prioridades e recomputar muda a malha); ponto — prioridade ≥ 5
+  isenta os triângulos incidentes do filtro de aresta máxima e ganha o
+  desempate de vértices coincidentes; triângulo — prioridade > 0 isenta-o
+  do mesmo filtro; apagar triângulo = máscara por centroide (3 casas),
+  com aviso quando a malha regenera sem correspondência.
 - **Atribuição**: LGPL-2.1-or-later (compatível com o núcleo do FreeCAD).
 
 ## Autoria e fluxo de contribuição
@@ -71,15 +84,127 @@ página A3 ISO com vista de topo automática, etiquetas e legenda de
 códigos por grupo (PDF exportável; os layers de pontos entram como
 vistas Draft).
 
+### Selecção e edição no desenho (R1–R7)
+
+- **Pontos na árvore**: cada ponto do levantamento (importado ou criado no
+  painel *Editar pontos*) é um objecto `Ponto` próprio, dentro da pasta
+  **"Points"** aninhada sob o `Levantamento` — o toggle de visibilidade
+  (Space/árvore) na pasta aplica-se ao conjunto. A nuvem `Points` do pai
+  deixa de se ver e os vértices dos filhos são o display. Clicar num
+  vértice no 3D selecciona o item na árvore e vice-versa (selecção nativa,
+  sem modo activo). Os dados editam-se directamente no editor de
+  propriedades (separador Data: `Numero`, `Codigo`, `E`, `N`, `Z`/cota,
+  `Prioridade`, `Corte`); cada edição escreve no `Model` e regenera
+  kernel/TIN/curvas a jusante. `Del` sobre um ponto remove-o do
+  levantamento (a TIN e as curvas seguem); apagar a pasta "Points" não
+  apaga dados (o sync recria-a); apagar o `Levantamento` arrasta pasta e
+  filhos. O `Model` continua a ser a fonte da verdade: ficheiros antigos
+  (sem objectos filho) são reconstruídos ao abrir.
+- **Código no cursor** (tooltip on-hover, sempre activo no workbench):
+  ao passar o cursor sobre um ponto do levantamento na vista 3D aparece
+  um tooltip junto ao rato com `Codigo nº Numero` (`EIXO nº 3`). Sem
+  clique e sem objectos temporários — é um *ray casting* silencioso por
+  movimento (com corte por bounding box; tolerância automática por
+  levantamento, a mesma da captação). Um observador de documentos segue
+  o documento activo (mudar de documento reancora o modo) e as edições
+  de pontos (importação, edição, remoção reconstruem a cache no
+  movimento seguinte); desliga com o workbench.
+- **Nomes dos pontos**: Internal Name e Label = `Codigo_Numero` à criação
+  (`EIXO_3`, `BERMA_ESQ_10`) — o tipo do ponto identifica-se directamente
+  na árvore e os pontos agrupam-se por código na ordenação. O Name do
+  FreeCAD é imutável: editar depois o código/número actualiza o **Label**
+  (`XPTO_3`), nunca o Name; códigos+números duplicados (p.ex. dois
+  levantamentos) são uniquificados automaticamente com sufixo
+  (`EIXO_001`), tanto no Name como no Label. Sem código, o número leva o
+  prefixo `Ponto` (`Ponto900`). Documentos antigos mantêm os Names
+  `Ponto…`; para os regenerar no formato novo, apagar os objectos-ponto e
+  recomputar (o sync recria-os, chaves preservadas).
+- **Recalcular ignorando pontos de corte**: a árvore do FreeCAD não admite
+  botões embutidos por item; a acção equivalente vive no **menu de contexto
+  da TIN** (clique-direito → "Ignore cut points (recalculate)", entrada
+  marcável) e na **toolbar** ("Recalculate ignoring cut points", activa
+  com uma TIN seleccionada). Define `IgnorarCorte` na TIN e recomputa:
+  os pontos `Corte=True` saem da triangulação (e das breaklines por
+  código; as desenhadas mantêm-se), a estatística regista
+  `corte_ignorados=N`, e a propriedade fica persistida — com o toggle
+  ligado, editar cortes/cotas reconstrói automaticamente já sem os pontos
+  de corte (o alerta `PontosAlterados` cobre o recompute suspenso).
+  Desmarcar repõe a superfície com todos os pontos.
+- **Desenhar polilinhas** (`T,P`): traço sobre pontos do levantamento com
+  **linhas e arcos de 3 pontos**, um objecto próprio por polilinha na
+  pasta `Levantamento ▸ Polylines` (toggle de visibilidade ao conjunto,
+  `Del` apaga a polilinha, `Descricao` editável, `Estatisticas`
+  inspecionável). Protocolo: cliques acrescentam vértices (linhas);
+  **tecla A** (ou o botão do painel) arma o próximo conector como arco —
+  o clique seguinte é o **ponto de passagem** e o próximo **fecha o
+  arco** (one-shot, volta a linhas; A antes do primeiro clique faz do
+  primeiro ponto o início do arco); **clicar de novo no 1º ponto**
+  (≥3 vértices) ou "Fechar anel" conclui **fechada** (fecho recto);
+  **Enter** conclui; **Backspace** cancela o arco em curso/desarma/desfaz
+  o último; **ESC** fecha (a cadeia em curso descarta-se, as concluídas
+  ficam). Degradões nunca quebram: arco colinear ou ponto de passagem
+  órfão caem para linhas (contados em `Estatisticas`), ponto apagado é
+  omitido; a polilinha segue as cotas dos pontos (paramétrica).
+- **Linha de corte** (propriedade `LinhaDeCorte`, ou clique-direito na
+  polilinha → "Cut line"): liga **classifica como corte** todos os pontos
+  que a definem (`Corte=True`, com alerta `PontosAlterados` e efeito
+  imediato numa TIN com `IgnorarCorte`); desligar ou **apagar** a linha
+  desmarca esses pontos, **preservando os partilhados com outras linhas
+  de corte** (extremos comuns de cadeias); marcações manuais fora da
+  linha ficam intocadas e um ponto definidor desmarcado manualmente é
+  reposto no recompute (a classificação deriva da linha). Limitação: a
+  desmarcação no delete aplica-se ao `Del` na GUI (delete por consola não
+  passa pelo ViewProvider).
+- **Alerta de reconstrução** (`PontosAlterados` no Levantamento): True
+  quando os pontos ou as suas propriedades mudaram desde a última
+  reconstrução — com aviso na consola quando existem TINs que usam o
+  levantamento; o `execute` da TIN limpa o flag ao reconstruir a
+  superfície. A importação inicial de CSV não conta como alteração.
+
+- **Seleccionar no desenho** (painel de tarefas, `T,S`): três separadores.
+  *Pontos* — clique captura o ponto do levantamento mais próximo do raio
+  de visão (tolerância configurável, por omissão metade da mediana da
+  distância ao vizinho mais próximo); Shift+clique alterna, Backspace
+  desfaz; os capturados podem ser **apagados** ou receber **prioridade**
+  (0–9). *Segmentos* — clicando nas arestas das breaklines desenhadas
+  selecciona-se o segmento ou, em modo "polilinha completa", a polilinha
+  inteira; apagar um segmento parte/encurta/abre a polilinha, apagar a
+  polilinha remove-a; a tabela define prioridade e estado activa.
+  *Triângulos* — clique sobre a malha captura o triângulo (ray casting
+  Möller–Trumbore sobre o `ModeloTIN`); os capturados podem ser
+  **apagados** (saem da malha e das curvas) ou marcados com
+  **prioridade** (isenção do filtro de aresta máxima).
+  O *picking* é próprio (ray casting numpy, no referencial DESENHADO —
+  locais): os view providers de `Points`/`Mesh` não expõem subelementos
+  individuais — mas a captação de pontos também selecciona o objecto
+  `Ponto` na árvore, e o clique nativo num vértice-filho funciona sem
+  painel activo. (Rastreio da captação no Report View com a variável de
+  ambiente `TOPOGRAFIA_DEBUG=1`.)
+- **Desenhar breaklines** (`T,B`): modos *segmento* (2 cliques = 1
+  segmento) e *polilinha* (cliques sequenciais; Enter conclui; clicar de
+  novo no primeiro ponto ou "Fechar anel" fecha); prioridade 0–9 no
+  desenho; cada polilinha é gravada de imediato no objecto
+  `Breaklines` (vermelho) e fica disponível no painel da TIN.
+- **Criar TIN**: além dos códigos, o painel lista os objectos
+  `Breaklines` do documento — os marcados entram na malha com a
+  prioridade definida.
+
 ## Testes
 
 Correr dentro do FreeCADCmd (build 26.3-dev deste clone):
 
 ```bash
 /mnt/hypatia/FreeCAD/build/debug/bin/FreeCADCmd tests/run_all.py
-# 81 passed: csv_io, chaves, triangulação, objectos, curvas, terraplenagem,
-#            LandXML round-trip, handoff CorridorRoad, painéis da GUI,
-#            etiquetas de curvas, folha TechDraw e editor de pontos
+# 227 passed: csv_io, chaves, triangulação (prioridades/cruzamentos),
+#             objectos, pontos na árvore (pasta Points, edição, Corte,
+#             PontosAlterados, nomes Codigo_Numero, superfície sem pontos
+#             de corte, delete, save-reopen), polilinhas (protocolo,
+#             arcos, pastas, parametricidade, linha de corte),
+#             breaklines desenhadas, TIN R5 (não regressão com
+#             snapshot), curvas, terraplenagem, LandXML round-trip,
+#             handoff CorridorRoad, painéis da GUI, picking (raio),
+#             máscara de triângulos, integração R1→R7, docs antigos,
+#             hover do código do ponto (cache, tolerância, gestor)
 ```
 
 O teste de handoff (`tests/test_prw_handoff.py`) prova que a TIN deste módulo
@@ -88,9 +213,25 @@ alimenta directamente o `TinSamplingService` do CorridorRoad via `TINSurface`
 
 ## Limitações conhecidas (v0.1.0)
 
-- Construção da malha por `addFacet` em loop (~12,5 s para 10k pontos;
-  a triangulação pura é 0,34 s) — optimizar com constructor por lista.
-- Breakline = uma polilinha por código (ver convenções acima).
+- Um objecto documento por ponto: levantamentos muito grandes (>5000
+  pontos, aviso na consola) tornam o ficheiro e a árvore pesados — o
+  mesmo trade-off das etiquetas de pontos (3 objectos por ponto).
+- Os objectos `Ponto` removidos por consola (`doc.removeObject`) sem
+  escrita no `Model` são recriados no próximo recompute do Levantamento
+  (o dado nunca se perde); o caminho suportado é o `Del` na GUI ou os
+  painéis.
+
+- Os callbacks de evento de Python não consomem o clique: durante a
+  captação no viewport o clique também chega à selecção normal (os modos
+  limpam-na após processar); limitação idêntica à dos trackers do Draft.
+- O tooltip do código no cursor ancora na vista 3D activa no momento em
+  que o workbench liga: mudar de documento reancora (observador), mas
+  abrir uma segunda vista do mesmo documento não; e se o cursor sair da
+  vista exactamente sobre um ponto, o tooltip só desaparece no movimento
+  seguinte.
+- Apagar triângulos usa máscara por centroide (3 casas): entre
+  regenerações da malha a correspondência é aproximada — triângulos
+  cuja vizinhança mudou muito podem perder a máscara (aviso na consola).
 - Etiquetas de cota só nas curvas principais (uma por nível, no fio mais
   comprido); cores por ponto e estilos por classe de curva são limitações
   do FreeCAD (uma cor por objecto; `Points` sem cor por ponto).

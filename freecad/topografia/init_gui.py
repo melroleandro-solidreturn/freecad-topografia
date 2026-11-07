@@ -71,6 +71,27 @@ class CmdCriarTIN:
         _abre_painel(PainelTIN())
 
 
+class CmdRecalcularSemCorte:
+    """Recalcula a TIN seleccionada ignorando os pontos de corte (Corte=True)."""
+
+    def GetResources(self):
+        return {
+            "MenuText": tr("Recalculate ignoring cut points"),
+            "ToolTip": tr("Rebuild the selected surface without the cut points (Corte=True)"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "tin.svg"),
+        }
+
+    def IsActive(self):
+        sel = Gui.Selection.getSelection()
+        return len(sel) == 1 and getattr(
+            getattr(sel[0], "Proxy", None), "Type", "") == "Topografia::TIN"
+
+    def Activated(self):
+        from freecad.topografia.objetos.tin import recalcula_ignorando_corte
+
+        recalcula_ignorando_corte(Gui.Selection.getSelection()[0], True)
+
+
 class CmdCurvasDeNivel:
     """Curvas de nível paramétricas sobre a TIN seleccionada."""
 
@@ -207,6 +228,26 @@ class CmdEtiquetasPontos:
             f"{tr('layers created')}\n")
 
 
+class CmdPolilinhas:
+    """Desenha polilinhas (linhas e arcos de 3 pontos) sobre os pontos do levantamento."""
+
+    def GetResources(self):
+        return {
+            "MenuText": tr("Draw polyline (points/arcs)"),
+            "ToolTip": tr("Lines between points and arcs through three points; one tree item per polyline"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "polilinha.svg"),
+            "Accel": "T,P",
+        }
+
+    def IsActive(self):
+        return True
+
+    def Activated(self):
+        from freecad.topografia.gui.painel_polilinhas import PainelPolilinhas
+
+        _abre_painel(PainelPolilinhas())
+
+
 class CmdTerraplenagem:
     """Volumes corte/aterro por estações (requer Alinhamento+Perfil do CorridorRoad)."""
 
@@ -262,6 +303,46 @@ class CmdExportarLandXML:
             App.Console.PrintWarning(e + "\n")
 
 
+class CmdSelecao:
+    """Selecciona pontos/segmentos/triângulos directamente no desenho."""
+
+    def GetResources(self):
+        return {
+            "MenuText": tr("Select in drawing"),
+            "ToolTip": tr("Pick points, segments and triangles in the 3D view; edit priorities and delete"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "selecao.svg"),
+            "Accel": "T,S",
+        }
+
+    def IsActive(self):
+        return True
+
+    def Activated(self):
+        from freecad.topografia.gui.painel_selecao import PainelSelecao
+
+        _abre_painel(PainelSelecao())
+
+
+class CmdBreaklines:
+    """Desenha breaklines por selecção sequencial de pontos (R2/R3)."""
+
+    def GetResources(self):
+        return {
+            "MenuText": tr("Draw breaklines"),
+            "ToolTip": tr("Segments and polylines by picking survey points; priority-aware"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "breaklines.svg"),
+            "Accel": "T,B",
+        }
+
+    def IsActive(self):
+        return True
+
+    def Activated(self):
+        from freecad.topografia.gui.painel_breaklines import PainelBreaklines
+
+        _abre_painel(PainelBreaklines())
+
+
 class TopografiaWorkbench(Gui.Workbench):
     """Workbench de base topográfica para projectos de estradas."""
 
@@ -273,7 +354,11 @@ class TopografiaWorkbench(Gui.Workbench):
         self.appendToolbar("Topografia", [
             "Topografia_ImportarLevantamento",
             "Topografia_EditarPontos",
+            "Topografia_Selecao",
+            "Topografia_Breaklines",
+            "Topografia_Polilinhas",
             "Topografia_CriarTIN",
+            "Topografia_RecalcularSemCorte",
             "Topografia_CurvasDeNivel",
             "Topografia_EtiquetasCurvas",
             "Topografia_EtiquetasPontos",
@@ -284,7 +369,11 @@ class TopografiaWorkbench(Gui.Workbench):
         self.appendMenu("Topografia", [
             "Topografia_ImportarLevantamento",
             "Topografia_EditarPontos",
+            "Topografia_Selecao",
+            "Topografia_Breaklines",
+            "Topografia_Polilinhas",
             "Topografia_CriarTIN",
+            "Topografia_RecalcularSemCorte",
             "Topografia_CurvasDeNivel",
             "Topografia_EtiquetasCurvas",
             "Topografia_EtiquetasPontos",
@@ -296,10 +385,45 @@ class TopografiaWorkbench(Gui.Workbench):
     def ContextMenu(self, recipient):
         self.appendContextMenu("Topografia", ["Topografia_ExportarLandXML"])
 
+    def Activated(self):
+        # tooltip com o código do ponto sob o cursor (segue o documento
+        # activo; desliga no Deactivated)
+        from freecad.topografia.gui.hover_codigo import ligar_hover
+
+        ligar_hover()
+        _arma_watchdog()
+
+    def Deactivated(self):
+        from freecad.topografia.gui.hover_codigo import desligar_hover
+
+        desligar_hover()
+
+
+def _arma_watchdog():
+    """Com TOPOGRAFIA_DEBUG=1: dump da stack de TODAS as threads no
+    terminal a cada 30 s — se a GUI congelar, o último dump mostra
+    exactamente onde o código está preso."""
+    if os.environ.get("TOPOGRAFIA_DEBUG", "0") != "1":
+        return
+    try:
+        import faulthandler
+        import sys
+
+        faulthandler.dump_traceback_later(30, repeat=True,
+                                          file=sys.__stderr__)
+        App.Console.PrintMessage(
+            "[Topografia] watchdog activo (stack no terminal a cada 30 s)\n")
+    except Exception as exc:
+        App.Console.PrintWarning(f"[Topografia] watchdog falhou: {exc!r}\n")
+
 
 Gui.addCommand("Topografia_ImportarLevantamento", CmdImportarLevantamento())
 Gui.addCommand("Topografia_EditarPontos", CmdEditarPontos())
+Gui.addCommand("Topografia_Selecao", CmdSelecao())
+Gui.addCommand("Topografia_Breaklines", CmdBreaklines())
+Gui.addCommand("Topografia_Polilinhas", CmdPolilinhas())
 Gui.addCommand("Topografia_CriarTIN", CmdCriarTIN())
+Gui.addCommand("Topografia_RecalcularSemCorte", CmdRecalcularSemCorte())
 Gui.addCommand("Topografia_CurvasDeNivel", CmdCurvasDeNivel())
 Gui.addCommand("Topografia_EtiquetasCurvas", CmdEtiquetasCurvas())
 Gui.addCommand("Topografia_EtiquetasPontos", CmdEtiquetasPontos())
