@@ -102,13 +102,13 @@ def test_vista_gera_folha_com_moldura_e_etiquetas(doc, cena):
     assert "estacao_PK 0+000" in textos
     assert any(label.startswith("cota_") for label in textos)
 
-    # idempotente: recomputar não duplica nem apaga etiquetas
-    n_antes = len(grupo.Group)
+    # idempotente: recomputar não duplica (o nº pode mudar — declives
+    # dependem do intervalo de amostragem face ao mínimo de rótulo)
     perfil.Intervalo = 20.0
     doc.recompute()
     grupo = doc.getObject(f"Etiquetas_{vista.Name}")
     etiquetas = [t.Label for t in grupo.Group]
-    assert len(etiquetas) == n_antes == len(set(etiquetas))
+    assert len(etiquetas) == len(set(etiquetas))
 
 
 def test_vista_escala_muda_a_largura(doc, cena):
@@ -198,3 +198,31 @@ def test_migracao_reacrescenta_propriedade_faltante(doc, cena):
     assert "ComprimentoMinimoRotulo" not in vista.PropertiesList
     vista.Proxy.onDocumentRestored(vista)            # caminho da migração
     assert vista.ComprimentoMinimoRotulo == pytest.approx(20.0)
+
+
+def test_rotulos_notaveis_com_lider(doc, cena):
+    perfil = cena                                     # amostragem a 10 m
+    vista = criar_vista(doc, perfil)
+    doc.recompute()
+    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
+    textos = {t.Label: t.Text[0] for t in grupo.Group}
+    notaveis = {k: v for k, v in textos.items() if k.startswith("notavel_")}
+    assert len(notaveis) >= 2                         # início e fim sempre
+    assert next(iter(notaveis.values())) == f"{perfil.Pontos[0]['z']:.2f}"
+
+
+def test_rotulos_declive_respeitam_o_minimo(doc, cena):
+    perfil = cena                                     # segmentos de 10 m
+    vista = criar_vista(doc, perfil)
+    doc.recompute()
+    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
+    nenhum = not any(t.Label.startswith("declive_") for t in grupo.Group)
+    assert nenhum                                     # 10 m < mínimo 20 m
+
+    vista.ComprimentoMinimoRotulo = 10.0
+    doc.recompute()
+    grupo = doc.getObject(f"Etiquetas_{vista.Name}")
+    declives = {t.Label: t for t in grupo.Group
+                if t.Label.startswith("declive_")}
+    assert declives
+    assert all("%" in t.Text[0] for t in declives.values())

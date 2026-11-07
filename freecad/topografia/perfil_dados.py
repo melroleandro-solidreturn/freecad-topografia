@@ -92,6 +92,8 @@ def segmentos_do_perfil(pontos, minimo_rotulo: float = MINIMO_ROTULO_PREDEFINIDO
         dz = float(seguinte["z"]) - float(atual["z"])
         comum.update({
             "dz": dz,
+            "z0": atual["z"],
+            "z1": seguinte["z"],
             "i_pct": 100.0 * dz / ds,
             "comprimento": math.hypot(ds, dz),
             "valido": True,

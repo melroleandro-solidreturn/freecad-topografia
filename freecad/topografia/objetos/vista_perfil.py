@@ -29,6 +29,7 @@ from ..perfil_dados import (
     formato_declive,
     formato_estacao as _formato_estacao,
     formato_razao,
+    pontos_notaveis,
     segmentos_do_perfil,
 )
 
@@ -93,7 +94,8 @@ def _texto_declive(declive, razao) -> str:
 
 
 def geometria_folha(pontos, escala_h=1000.0, exagero=10, i_est=50.0,
-                    i_cota=5.0, maximo_linhas=MAXIMO_LINHAS_GRELHA):
+                    i_cota=5.0, maximo_linhas=MAXIMO_LINHAS_GRELHA,
+                    minimo_rotulo=MINIMO_ROTULO_PREDEFINIDO):
     """Geometria da folha em mm (pura, sem FreeCAD).
 
     Devolve ``None`` sem cotas; caso contrário, além das chaves
@@ -151,7 +153,7 @@ def geometria_folha(pontos, escala_h=1000.0, exagero=10, i_est=50.0,
     if len(corrida) >= 2:
         trajos.append(corrida)
 
-    segmentos = segmentos_do_perfil(pontos)
+    segmentos = segmentos_do_perfil(pontos, minimo_rotulo=minimo_rotulo)
     celulas = []
     for est_a, est_b in zip(estacoes_[:-1], estacoes_[1:]):
         declive = _declive_do_intervalo(segmentos, est_a, est_b)
@@ -390,7 +392,9 @@ class VistaPerfil:
         pontos = getattr(perfil, "Pontos", None) if perfil else None
         folha = (geometria_folha(
             pontos, obj.EscalaHorizontal, int(obj.ExageroVertical),
-            obj.IntervaloEstacoesGrelha, obj.IntervaloCotasGrelha)
+            obj.IntervaloEstacoesGrelha, obj.IntervaloCotasGrelha,
+            minimo_rotulo=getattr(obj, "ComprimentoMinimoRotulo",
+                                  MINIMO_ROTULO_PREDEFINIDO))
             if pontos else None)
         if folha is None:
             self._limpa_grupo(obj)
@@ -411,6 +415,34 @@ class VistaPerfil:
             obj.EscalaHorizontal, int(obj.ExageroVertical))
         arestas += e_titulo
 
+        # cotas notáveis (com líder, lados alternados) e declives rodados
+        etiquetas = {}
+        k_h, k_v = folha["k_h"], folha["k_v"]
+        exagero = int(obj.ExageroVertical)
+        i_efetivo = (folha["estacoes"][1] - folha["estacoes"][0]
+                     if len(folha["estacoes"]) >= 2 else 0.0)
+        for ancora in pontos_notaveis(pontos, espacamento_minimo=i_efetivo):
+            x = (ancora["estacao"] - folha["est0"]) * k_h
+            z = (ancora["z"] - folha["z_base"]) * k_v
+            desvio = 4.0 if ancora["lado"] == "cima" else -4.0
+            arestas.append((x, z, x, z + desvio))               # líder
+            etiquetas[f"notavel_{ancora['estacao']:.6g}"] = (
+                f"{ancora['z']:.2f}",
+                (x, z + desvio + (1.5 if desvio > 0 else -1.5)), None)
+        for seg in folha["segmentos"]:
+            if not seg["rotular"]:
+                continue
+            x0 = (seg["estacao0"] - folha["est0"]) * k_h
+            x1 = (seg["estacao1"] - folha["est0"]) * k_h
+            z0 = (seg["z0"] - folha["z_base"]) * k_v
+            z1 = (seg["z1"] - folha["z_base"]) * k_v
+            # ângulo VISUAL do traçado (com exagero), ±60° por legibilidade
+            graus = max(-60.0, min(60.0, math.degrees(
+                math.atan2(seg["dz"] * exagero, seg["ds"]))))
+            etiquetas[f"declive_{formato_estacao(seg['estacao0'])}"] = (
+                _texto_declive(seg["i_pct"], seg["razao"]),
+                ((x0 + x1) / 2.0, (z0 + z1) / 2.0 + 2.5), graus)
+
         def v(x_mm, z_mm):
             return App.Vector(base.x + x_mm, base.y, base.z + z_mm)
 
@@ -418,8 +450,6 @@ class VistaPerfil:
             [Part.makeLine(v(*e[:2]), v(*e[2:])) for e in arestas])
 
         # rótulos da grelha: estações (sob a moldura) e cotas (à esquerda)
-        etiquetas = {}
-        k_h, k_v = folha["k_h"], folha["k_v"]
         for estacao in folha["estacoes"]:
             x = (estacao - folha["est0"]) * k_h
             etiquetas[f"estacao_{formato_estacao(estacao)}"] = (
@@ -473,6 +503,7 @@ class VistaPerfil:
                 if vo is not None:
                     try:
                         vo.FontSize = 3.5            # mm, à escala da folha
+                        vo.Justification = "Center"  # centrados na âncora
                     except Exception:
                         pass
 
