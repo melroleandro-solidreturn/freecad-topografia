@@ -361,3 +361,104 @@ def aplica_estilo_curvas(vobj):
         vobj.LineColor = (0.15, 0.15, 0.15)
     except Exception:
         pass  # fora da GUI ou propriedade indisponível
+
+
+class ViewProviderPerfil:
+    """VP do Perfil: aninha as vistas 2D ligadas na árvore e arrasta-as
+    no delete (com as suas etiquetas — sem órfãos)."""
+
+    def __init__(self, vobj):
+        vobj.Proxy = self
+        self.Object = vobj.Object
+
+    def attach(self, vobj):
+        self.Object = vobj.Object
+
+    def updateData(self, obj, prop):
+        pass
+
+    def onChanged(self, vobj, prop):
+        pass
+
+    def getIcon(self):
+        import os
+
+        return os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "resources", "icons", "perfil.svg")
+
+    def claimChildren(self):
+        obj = getattr(self, "Object", None)
+        if obj is None:
+            return []
+        return [o for o in obj.Document.Objects
+                if getattr(getattr(o, "Proxy", None), "Type", "")
+                == "Topografia::VistaPerfil"
+                and getattr(o, "Perfil", None) is not None
+                and o.Perfil.Name == obj.Name]
+
+    def onDelete(self, vobj, subElements):
+        # Del sobre o Perfil arrasta as vistas ligadas (e as etiquetas
+        # destas); o FreeCAD limpa o link das pastas a seguir
+        from ..objetos.vista_perfil import limpar
+
+        doc = vobj.Object.Document
+        for vista in self.claimChildren():
+            try:
+                limpar(vista)
+                doc.removeObject(vista.Name)
+            except Exception:
+                pass
+        return True
+
+    def delete(self, vobj):
+        return True
+
+    def __getstate__(self):
+        return None
+
+    def __setstate__(self, state):
+        return None
+
+
+class ViewProviderVistaPerfil:
+    """VP da VistaPerfil: folha de perfil em plano isolado (linha fina)."""
+
+    def __init__(self, vobj):
+        vobj.Proxy = self
+        self.Object = vobj.Object
+
+    def attach(self, vobj):
+        self.Object = vobj.Object
+
+    def updateData(self, obj, prop):
+        pass
+
+    def onChanged(self, vobj, prop):
+        pass
+
+    def getIcon(self):
+        import os
+
+        return os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "resources", "icons", "perfil.svg")
+
+    def onDelete(self, vobj, subElements):
+        # as etiquetas Draft são filhas de dados: saem com a vista
+        from ..objetos.vista_perfil import limpar
+
+        try:
+            limpar(vobj.Object)
+        except Exception:
+            pass
+        return True
+
+    def delete(self, vobj):
+        return True
+
+    def __getstate__(self):
+        return None
+
+    def __setstate__(self, state):
+        return None
