@@ -23,6 +23,14 @@
         <translation>Adicionar…</translation>
     </message>
     <message>
+        <source>A3 page with the profile view, data bands and title block</source>
+        <translation>Página A3 com a vista de perfil, bandas de dados e selo</translation>
+    </message>
+    <message>
+        <source>Alignment</source>
+        <translation>Alinhamento</translation>
+    </message>
+    <message>
         <source>Alignment (polyline):</source>
         <translation>Alinhamento (polilinha):</translation>
     </message>
@@ -92,19 +100,35 @@
     </message>
     <message>
         <source>Detected</source>
-        <translation>Detectado</translation>
+        <translation>Detetado</translation>
+    </message>
+    <message>
+        <source>Dist.</source>
+        <translation>Dist.</translation>
     </message>
     <message>
         <source>Earthworks (volumes and mass haul)</source>
         <translation>Terraplenagem (volumes e mass haul)</translation>
     </message>
     <message><source>Edit points</source><translation>Editar pontos</translation></message><message>
+        <source>Elev.</source>
+        <translation>Cota</translation>
+    </message>
+    <message>
         <source>Elevation</source>
         <translation>Cota</translation>
     </message>
     <message><source>Elevation labels on major contours (parametric, regenerate with the interval)</source><translation>Etiquetas de cota nas curvas principais (paramétricas, regeneram com o intervalo)</translation></message><message>
         <source>End station:</source>
         <translation>Estação final:</translation>
+    </message>
+    <message>
+        <source>Existing ground</source>
+        <translation>Terreno existente</translation>
+    </message>
+    <message>
+        <source>Existing ground — longitudinal profile</source>
+        <translation>Terreno existente — perfil longitudinal</translation>
     </message>
     <message>
         <source>Export CSV</source>
@@ -175,6 +199,10 @@
         <translation>Pré-visualização</translation>
     </message>
     <message>
+        <source>Profile sheet (TechDraw)</source>
+        <translation>Folha de perfil (TechDraw)</translation>
+    </message>
+    <message>
         <source>Profile:</source>
         <translation>Perfil:</translation>
     </message>
@@ -201,6 +229,14 @@
     <message>
         <source>Section parameters are edited in the property editor (lane width, slopes, pavement…)</source>
         <translation>Os parâmetros da secção editam-se no editor de propriedades (faixa, taludes, pavimento…)</translation>
+    </message>
+    <message>
+        <source>Sheet position (X, Y, Z):</source>
+        <translation>Posição da folha (X, Y, Z):</translation>
+    </message>
+    <message>
+        <source>Slope</source>
+        <translation>Declive</translation>
     </message>
     <message>
         <source>Space</source>
@@ -249,6 +285,14 @@
     <message>
         <source>Yes</source>
         <translation>Sim</translation>
+    </message>
+    <message>
+        <source>[Topografia] PDF export requires the GUI (open the sheet in FreeCAD)</source>
+        <translation>[Topografia] a exportação PDF exige a GUI (abra a folha no FreeCAD)</translation>
+    </message>
+    <message>
+        <source>[Topografia] SVG export requires the GUI (open the sheet in FreeCAD)</source>
+        <translation>[Topografia] a exportação SVG exige a GUI (abra a folha no FreeCAD)</translation>
     </message>
     <message>
         <source>[Topografia] a polyline and a TIN are required</source>

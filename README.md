@@ -19,6 +19,7 @@ levantamento codificado disperso com breaklines e CSV pt-PT.
 | `freecad/topografia/objetos/breaklines.py` | Objecto `Part::FeaturePython` com as breaklines desenhadas: polilinhas por referências estáveis `(levantamento, chave)`, `MapaArestas` para a selecção de segmentos (R4), edição em lote (apagar/dividir, prioridade, activa) |
 | `freecad/topografia/objetos/curvas.py` | Objecto `Part::FeaturePython`: curvas de nível paramétricas (intervalo principal/intercalar), regeneram ao recomputar |
 | `freecad/topografia/perfis.py` | Motor puro dos perfis (R8): arco de 3 pontos analítico (o mesmo do `Part.Arc`, validado por cross-check), estações globais ao longo do traçado e amostragem baricêntrica da TIN com **índice espacial por grelha** (mesma matemática do `interp_z`, O(1) por consulta) |
+| `freecad/topografia/perfil_dados.py` | Modelo de apresentação do perfil (puro): segmentos Δs/Δz/i%/1:n/L com casos-limite tratados (Δs=0 fundido, falhas, platôs), formatadores (`PK 0+050`, `−2.50%`, `1:40`) e pontos notáveis (início/fim/extremos locais, lados alternados) |
 | `freecad/topografia/objetos/perfil.py` | Objecto `Part::FeaturePython`: **perfil longitudinal do terreno** ao longo de uma `Polilinha` sobre a `TIN` — amostra a cota por estação (intervalo configurável), `Pontos` absolutos persistidos, polilinha 3D partida nas falhas (estações fora da superfície, contadas em `Estatisticas`) |
 | `freecad/topografia/objetos/vista_perfil.py` | Objecto `Part::FeaturePython`: **folha do perfil** em plano X-Z isolado — escala 1:N com exagero ×k, moldura, grelha de estações/cotas (com cap de densidade) e etiquetas Draft idempotentes em notação quilométrica |
 
@@ -208,13 +209,29 @@ vistas Draft).
   avisadas na consola). O arco de 3 pontos da polilinha é respeitado
   (o motor reproduz o arco do `Part.Arc`, com cross-check nos testes)
   e uma polilinha fechada é percorrida com o fecho incluído.
-- A `VistaPerfil` desenha a folha num plano X-Z isolado (mm): linha do
-  terreno, moldura, grelha de estações (notação quilométrica `0+050`)
-  e de cotas; as etiquetas Draft são **idempotentes** (recomputar
-  nunca duplica) e a grelha dobra os intervalos acima de 400 linhas
-  (assinado no `Resumo`). Apagar o Perfil na árvore arrasta as vistas
-  e as suas etiquetas; por consola (`doc.removeObject`) as vistas
-  ficam vazias e limpam as etiquetas no recompute seguinte.
+- A `VistaPerfil` é a folha de projecto num plano X-Z isolado (mm):
+  linha do terreno, moldura, grelha de estações (`PK 0+050`) e cotas,
+  **bandas de dados** por estação-mestre (cotas interpoladas,
+  distâncias e declive médio `−2.50% · 1:40`, «—» sem dados válidos),
+  **escala gráfica** segmentada, **tira de título** (projecto ·
+  alinhamento · data · escala H:V) com legenda e a escala indicada no
+  canto superior. **Cotas notáveis** (início, fim e extremos locais,
+  lados alternados com líder) e **rótulos de declive** rodados com o
+  traçado (ângulo visual com exagero, limitados a ±60°) nos segmentos
+  ≥ `ComprimentoMinimoRotulo` (20 m por defeito). As etiquetas Draft
+  são **idempotentes** (recomputar nunca duplica) e a grelha dobra os
+  intervalos acima de 400 linhas (assinado no `Resumo`). A posição da
+  folha pergunta-se na criação (campos X/Y/Z pré-definidos ao lado da
+  TIN). Apagar o Perfil na árvore arrasta as vistas e as etiquetas;
+  por consola (`doc.removeObject`) as vistas ficam vazias e limpam as
+  etiquetas no recompute seguinte.
+- **Profile sheet (TechDraw)** (com uma vista seleccionada; também no
+  menu de contexto): página A3 ISO com a vista de frente do perfil
+  (`DrawViewPart`) e as etiquetas sobrepostas (`DrawViewDraft`, mesma
+  escala e posição), selo preenchido (título = projecto, nº de desenho
+  = alinhamento, data, escala) e legenda; a página ajusta a escala ao
+  A3 (a folha 3D mantém a escala real). Exportação **PDF/SVG vetorial**
+  pela GUI (`exporta_pdf`/`exporta_svg` em `gui/folha_perfil.py`).
 
 ## Testes
 
@@ -222,7 +239,7 @@ Correr dentro do FreeCADCmd (build 26.3-dev deste clone):
 
 ```bash
 /mnt/hypatia/FreeCAD/build/debug/bin/FreeCADCmd tests/run_all.py
-# 257 passed: csv_io, chaves, triangulação (prioridades/cruzamentos),
+# 283 passed: csv_io, chaves, triangulação (prioridades/cruzamentos),
 #             objectos, pontos na árvore (pasta Points, edição, Corte,
 #             PontosAlterados, nomes Codigo_Numero, superfície sem pontos
 #             de corte, delete, save-reopen), polilinhas (protocolo,
@@ -234,7 +251,9 @@ Correr dentro do FreeCADCmd (build 26.3-dev deste clone):
 #             hover do código do ponto (cache, tolerância, gestor),
 #             perfis (arco vs Part.Arc, estações, índice espacial ≡
 #             interp_z, falhas fora da superfície, parametricidade,
-#             folha 2D com etiquetas idempotentes, save-reopen)
+#             folha 2D com bandas/escala gráfica/título, etiquetas
+#             idempotentes, notáveis e declives, folha TechDraw com
+#             selo, save-reopen)
 ```
 
 O teste de handoff (`tests/test_prw_handoff.py`) prova que a TIN deste módulo
@@ -248,9 +267,11 @@ alimenta directamente o `TinSamplingService` do CorridorRoad via `TINSurface`
   mesmo trade-off das etiquetas de pontos (3 objectos por ponto).
 - O perfil só aceita alinhamentos `Polilinha` do próprio workbench e
   superfícies `TIN` (o `ModeloTIN`); malhas importadas de fora e
-  alinhamentos CorridorRoad ficam para iterações seguintes. A vista 2D
-  é geometria num plano isolado (não é folha TechDraw) e a grelha
-  dobra os intervalos acima de 400 linhas em vez de recusar.
+  alinhamentos CorridorRoad ficam para iterações seguintes. As bandas
+  alinham com as estações-mestre (não por ponto de amostra); não há
+  paginação multi-folha para perfis mais largos que o A3 à escala
+  escolhida; a exportação PDF/SVG exige a GUI (as vistas TechDraw
+  precisam da página aberta em modo offscreen, como a folha de planta).
 - Os objectos `Ponto` removidos por consola (`doc.removeObject`) sem
   escrita no `Model` são recriados no próximo recompute do Levantamento
   (o dado nunca se perde); o caminho suportado é o `Del` na GUI ou os

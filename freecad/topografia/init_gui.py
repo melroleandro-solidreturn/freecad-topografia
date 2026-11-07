@@ -199,6 +199,30 @@ class CmdPerfil:
         _abre_painel(PainelPerfil())
 
 
+class CmdFolhaPerfil:
+    """Folha TechDraw A3 do perfil (bandas, selo; PDF/SVG exportáveis na GUI)."""
+
+    def GetResources(self):
+        return {
+            "MenuText": tr("Profile sheet (TechDraw)"),
+            "ToolTip": tr("A3 page with the profile view, data bands and title block"),
+            "Pixmap": os.path.join(RAIZ, "resources", "icons", "perfil.svg"),
+        }
+
+    def IsActive(self):
+        sel = Gui.Selection.getSelection()
+        return len(sel) == 1 and getattr(
+            getattr(sel[0], "Proxy", None), "Type", "") == "Topografia::VistaPerfil"
+
+    def Activated(self):
+        from freecad.topografia.gui.folha_perfil import cria_folha_perfil
+
+        pagina = cria_folha_perfil(_doc(), Gui.Selection.getSelection()[0])
+        App.Console.PrintMessage(
+            f"[Topografia] folha: {pagina.Label} "
+            f"({len(pagina.Views)} {tr('views')})\n")
+
+
 class CmdEditarPontos:
     """Tabela editável dos pontos de um Levantamento."""
 
@@ -385,6 +409,7 @@ class TopografiaWorkbench(Gui.Workbench):
             "Topografia_EtiquetasPontos",
             "Topografia_FolhaPlanta",
             "Topografia_Perfil",
+            "Topografia_FolhaPerfil",
             "Topografia_Terraplenagem",
             "Topografia_ExportarLandXML",
         ])
@@ -401,12 +426,14 @@ class TopografiaWorkbench(Gui.Workbench):
             "Topografia_EtiquetasPontos",
             "Topografia_FolhaPlanta",
             "Topografia_Perfil",
+            "Topografia_FolhaPerfil",
             "Topografia_Terraplenagem",
             "Topografia_ExportarLandXML",
         ])
 
     def ContextMenu(self, recipient):
-        self.appendContextMenu("Topografia", ["Topografia_ExportarLandXML"])
+        self.appendContextMenu("Topografia", ["Topografia_ExportarLandXML",
+                                              "Topografia_FolhaPerfil"])
 
     def Activated(self):
         # tooltip com o código do ponto sob o cursor (segue o documento
@@ -452,6 +479,7 @@ Gui.addCommand("Topografia_EtiquetasCurvas", CmdEtiquetasCurvas())
 Gui.addCommand("Topografia_EtiquetasPontos", CmdEtiquetasPontos())
 Gui.addCommand("Topografia_FolhaPlanta", CmdFolhaPlanta())
 Gui.addCommand("Topografia_Perfil", CmdPerfil())
+Gui.addCommand("Topografia_FolhaPerfil", CmdFolhaPerfil())
 Gui.addCommand("Topografia_Terraplenagem", CmdTerraplenagem())
 Gui.addCommand("Topografia_ExportarLandXML", CmdExportarLandXML())
 Gui.addWorkbench(TopografiaWorkbench())
