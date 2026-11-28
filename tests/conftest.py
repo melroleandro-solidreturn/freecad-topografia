@@ -34,6 +34,9 @@ class _Dummy:
 _STUB.getMainWindow = lambda: _Dummy()
 _STUB.Control = _Dummy()
 _STUB.SendMsgToActiveView = lambda *a, **k: None
+_STUB.Workbench = _Dummy  # base de subclasses de workbench (absorvente)
+_STUB.addCommand = _Dummy()
+_STUB.addWorkbench = _Dummy()
 
 
 class _Seleccao:

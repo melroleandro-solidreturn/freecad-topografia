@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import math
 
+from .perfis import indice_espacial, interp_z_indice
+
 SECCAO_PREDEFINIDA = {
     "faixa": 3.5,               # largura de faixa de rodagem por lado (m)
     "ombro": 1.5,               # largura de ombro por lado (m)
@@ -46,6 +48,28 @@ def interp_z(modelo_tin: dict, x: float, y: float):
             continue
         return u * pa[2] + v * pb[2] + (1 - u - v) * pc[2]
     return None
+
+
+def preparar_tin(modelo_tin: dict) -> dict:
+    """Índice espacial do ``ModeloTIN`` para consultas O(1) de cota.
+
+    Construir UMA vez e reutilizar em todas as secções: o ``interp_z``
+    linear é O(triângulos) por consulta e uma só secção faz centenas.
+    Idempotente — um índice já preparado é devolvido tal como está.
+    """
+    if "grade" in modelo_tin:
+        return modelo_tin
+    tris = modelo_tin.get("triangulos")
+    if tris is None or len(tris) == 0:      # (arrays numpy: sem `or`)
+        return modelo_tin           # TIN vazia: o brute force devolve None
+    return indice_espacial(modelo_tin)
+
+
+def _z(modelo, x: float, y: float):
+    """Cota em (x, y) sobre um ``ModeloTIN`` ou sobre o seu índice."""
+    if "grade" in modelo:
+        return interp_z_indice(modelo, x, y)
+    return interp_z(modelo, x, y)
 
 
 def normal_de(direcao_deg: float):
@@ -90,7 +114,7 @@ def _encontra_talude(modelo_tin, x0, y0, normal, borda, z_borda, params, lado):
     Devolve (offset_encontro, z_encontro) ou None se não encontrou.
     """
     passo, lmax = params["passo"], params["largura_maxima"]
-    eg_borda = interp_z(modelo_tin, x0 + normal[0] * borda, y0 + normal[1] * borda)
+    eg_borda = _z(modelo_tin, x0 + normal[0] * borda, y0 + normal[1] * borda)
     if eg_borda is None:
         return None
     corte = eg_borda > z_borda
@@ -100,7 +124,7 @@ def _encontra_talude(modelo_tin, x0, y0, normal, borda, z_borda, params, lado):
     def f(dist):
         o = lado * (borda + dist)
         z_t = z_borda + sinal * dist / n
-        eg = interp_z(modelo_tin, x0 + normal[0] * o, y0 + normal[1] * o)
+        eg = _z(modelo_tin, x0 + normal[0] * o, y0 + normal[1] * o)
         if eg is None:
             return None
         return z_t - eg, z_t
@@ -130,7 +154,11 @@ def _encontra_talude(modelo_tin, x0, y0, normal, borda, z_borda, params, lado):
 
 
 def seccao_terraplenagem(modelo_tin, x0, y0, direcao_deg, z_eixo, params=None):
-    """Uma sample line: EG + projecto e áreas de corte/aterro da estação."""
+    """Uma sample line: EG + projecto e áreas de corte/aterro da estação.
+    ``modelo_tin`` aceita o ``ModeloTIN`` cru ou o índice devolvido por
+    :func:`preparar_tin` (preferível ao iterar estações).
+    """
+    modelo_tin = preparar_tin(modelo_tin)
     p = dict(SECCAO_PREDEFINIDA)
     p.update(params or {})
     normal = normal_de(direcao_deg)
@@ -147,7 +175,7 @@ def seccao_terraplenagem(modelo_tin, x0, y0, direcao_deg, z_eixo, params=None):
             # sem encontro: integra até à largura máxima com o talude teórico
             o_lim = abs(borda_pts[0]) + p["largura_maxima"]
             corte = True
-            eg_b = interp_z(modelo_tin, x0 + normal[0] * borda_pts[0], y0 + normal[1] * borda_pts[0])
+            eg_b = _z(modelo_tin, x0 + normal[0] * borda_pts[0], y0 + normal[1] * borda_pts[0])
             if eg_b is not None and eg_b <= borda_pts[1]:
                 corte = False
             n = p["talude_corte"] if corte else p["talude_aterro"]
@@ -169,7 +197,7 @@ def seccao_terraplenagem(modelo_tin, x0, y0, direcao_deg, z_eixo, params=None):
         return _linha_linear(topo, o)
 
     def eg_em(o):
-        return interp_z(modelo_tin, x0 + normal[0] * o, y0 + normal[1] * o)
+        return _z(modelo_tin, x0 + normal[0] * o, y0 + normal[1] * o)
 
     # integração por trapézios de dia_e a dia_d
     passo = p["passo"]

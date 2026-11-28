@@ -4,15 +4,15 @@
     <!--[ Versions ]-->
     <freecadmin>1.0.0</freecadmin>
     <pythonmin>3.10</pythonmin>
-    <version>0.1.0</version>
-    <date>2026-10-31</date>
+    <version>0.4.0</version>
+    <date>2026-11-07</date>
 
     <!--[ Dependencies ]-->
     <depend type="internal" optional="true">CorridorRoad</depend>
 
     <!--[ Info ]-->
     <name>Topografia</name>
-    <description>Base topográfica para projectos de estradas: importação CSV de levantamentos codificados (pt-PT pronto a usar, sem perda silenciosa de linhas), TIN Delaunay com breaklines impostas, curvas de nível paramétricas, terraplenagem (corte/aterro por áreas-médias com encontro de taludes no terreno, curva de massas) e exportação LandXML 1.2. Integra-se com o CorridorRoad para a cadeia alinhamento-perfil-corredor.</description>
+    <description>Base topográfica para projectos de estradas: importação CSV de levantamentos codificados (pt-PT pronto a usar, sem perda silenciosa de linhas), TIN Delaunay com breaklines impostas, curvas de nível paramétricas, perfil longitudinal do terreno ao longo de polilinhas (amostragem por estações com folha 2D estação×cota), terraplenagem (corte/aterro por áreas-médias com encontro de taludes no terreno, curva de massas) e exportação LandXML 1.2. Integra-se com o CorridorRoad para a cadeia alinhamento-perfil-corredor.</description>
 
     <!--[ Tags ]-->
     <tag>survey</tag>

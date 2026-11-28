@@ -11,7 +11,7 @@ import os
 import FreeCAD as App
 
 from ..i18n import tr
-from . import Painel
+from . import Painel, em_scroll
 
 AUTO = "Auto"
 _LIMITE_PREVIEW = 50
@@ -33,8 +33,8 @@ class PainelImportacao(Painel):
     def _criar_ui(self):
         from PySide import QtCore, QtWidgets
 
-        widget = QtWidgets.QWidget()
-        raiz = QtWidgets.QVBoxLayout(widget)
+        conteudo = QtWidgets.QWidget()
+        raiz = QtWidgets.QVBoxLayout(conteudo)
 
         topo = QtWidgets.QHBoxLayout()
         # ficheiros
@@ -43,6 +43,8 @@ class PainelImportacao(Painel):
         self.lista = QtWidgets.QListWidget()
         self.lista.setSelectionMode(
             QtWidgets.QAbstractItemView.ExtendedSelection)
+        self.lista.setMinimumHeight(110)
+        self.lista.setMaximumHeight(160)
         botoes = QtWidgets.QHBoxLayout()
         self.botao_adicionar = QtWidgets.QPushButton(tr("Add…"))
         self.botao_remover = QtWidgets.QPushButton(tr("Remove"))
@@ -65,22 +67,21 @@ class PainelImportacao(Painel):
         formulario.addRow(tr("Decimal separator:"), self.combo_decimal)
         formulario.addRow(tr("Header row:"), self.combo_cabecalho)
 
+        topo.addWidget(grupo_ficheiros, 1)
+        topo.addWidget(grupo_opcoes, 1)
+
+        # colunas (linha própria — a área Tasks é estreita)
         grupo_colunas = QtWidgets.QGroupBox(tr("Columns (1-based; Auto = detected)"))
         grelha = QtWidgets.QGridLayout(grupo_colunas)
         self.combos_coluna = {}
-        for i, (chave, rotulo) in enumerate([
-            ("numero", tr("Point")), ("codigo", tr("Code")), ("x", "E"),
-            ("y", "N"), ("z", tr("Elevation")),
-        ]):
+        rotulos = [("numero", tr("Point")), ("codigo", tr("Code")), ("x", "E"),
+                   ("y", "N"), ("z", tr("Elevation"))]
+        for i, (chave, rotulo) in enumerate(rotulos):
             combo = QtWidgets.QComboBox()
             combo.addItems([AUTO] + [str(n) for n in range(1, 13)])
             self.combos_coluna[chave] = combo
             grelha.addWidget(QtWidgets.QLabel(rotulo), i // 3, (i % 3) * 2)
             grelha.addWidget(combo, i // 3, (i % 3) * 2 + 1)
-
-        topo.addWidget(grupo_ficheiros)
-        topo.addWidget(grupo_opcoes)
-        topo.addWidget(grupo_colunas)
 
         # pré-visualização
         grupo_preview = QtWidgets.QGroupBox(tr("Preview"))
@@ -93,6 +94,7 @@ class PainelImportacao(Painel):
         self.tabela.verticalHeader().setVisible(False)
         self.tabela.setEditTriggers(
             QtWidgets.QAbstractItemView.NoEditTriggers)
+        self.tabela.setMinimumHeight(180)
         self.rotulo_rejeicoes = QtWidgets.QLabel("")
         self.rotulo_rejeicoes.setWordWrap(True)
         col.addWidget(self.rotulo_info)
@@ -100,12 +102,13 @@ class PainelImportacao(Painel):
         col.addWidget(self.rotulo_rejeicoes)
 
         raiz.addLayout(topo)
+        raiz.addWidget(grupo_colunas)
         raiz.addWidget(grupo_preview)
-        return widget
+        return em_scroll(conteudo)
 
     def _ligar_sinais(self):
         self.botao_adicionar.clicked.connect(self.adicionar_ficheiros)
-        self.botao_remover.clicked.connect(self.remover_seleccionados)
+        self.botao_remover.clicked.connect(lambda: self.remover_seleccionados())
         # a pré-visualização segue o item CORRENTE (clique simples), não a
         # selecção múltipla (que serve para remover)
         self.lista.currentItemChanged.connect(lambda *_: self._relê())
@@ -115,8 +118,12 @@ class PainelImportacao(Painel):
 
     # ------------------------------------------------------------ ficheiros
     def adicionar_ficheiros(self, caminhos=None):
-        """Adiciona *caminhos* à lista (sem diálogo) ou abre o selector."""
-        if caminhos is None:
+        """Adiciona *caminhos* à lista (sem diálogo) ou abre o selector.
+
+        Aceita ser ligado directamente a ``clicked`` (que envia um bool de
+        estado): qualquer argumento que não seja lista/tuplo abre o diálogo.
+        """
+        if not isinstance(caminhos, (list, tuple)):
             from PySide import QtWidgets
             caminhos, _ = QtWidgets.QFileDialog.getOpenFileNames(
                 None, tr("Survey files (CSV/TXT)"), "",
@@ -243,7 +250,7 @@ class PainelImportacao(Painel):
         import FreeCADGui as Gui
         Gui.Control.closeDialog()
         try:
-            Gui.SendMsgToActiveView("ViewFit")
+            Gui.ActiveDocument.ActiveView.fitAll()  # SendMsgToActiveView deprecado em 26.3
         except Exception:
             pass  # headless: sem vista activa
         return True

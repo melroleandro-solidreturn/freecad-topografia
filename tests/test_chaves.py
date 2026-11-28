@@ -46,3 +46,12 @@ def test_agrupamento_por_codigo():
 def test_chaves_predefinidas_cobrem_codigos_do_piloto():
     for codigo in ("EIX", "EP", "LE", "TAL", "MURO", "ARV", "CER", "GRE"):
         assert classifica(codigo)["padrao"] != "*"
+
+
+def test_berma_e_lancil_sao_breaklines_da_plataforma():
+    for codigo in ("BERMA_ESQ", "BERMA_DIR", "LANCIL_ESQ", "LANCIL"):
+        regra = classifica(codigo)
+        assert regra["grupo"] == "Plataforma"
+        assert regra["breakline"] is True
+    assert classifica("EIXO")["breakline"] is True      # EIX* continua a apanhar
+    assert classifica("CASA_01_C1")["breakline"] is False  # CAS* sem breakline

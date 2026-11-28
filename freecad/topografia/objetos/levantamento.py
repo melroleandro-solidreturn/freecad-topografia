@@ -41,14 +41,55 @@ class Levantamento:
             "Origem absoluta (E, N, cota) do sistema local"
         ).Geolocalizacao = FreeCAD.Placement()
 
+        _adiciona_propriedades_pontos(obj)
+
         obj.Proxy = self
+
+        # Objecto FeaturePython: sem ViewObject.Proxy o attach real do
+        # wrapper nunca corre (Coin nodes não construídos, enum de modos
+        # vazio) e NADA renderiza, mesmo visível — activa_renderizacao
+        # atribui o proxy e o modo nativo (ver gui/vistas.py)
+        from ..gui.vistas import ProxyVPLevantamento, activa_renderizacao
+
+        activa_renderizacao(obj, ProxyVPLevantamento())
+        if getattr(obj, "ViewObject", None) is not None:
+            obj.ViewObject.PointSize = 4.0
 
     def onChanged(self, obj, prop):
         if prop == "Model":
             self._reconstruir_pontos(obj)
+            self._assinala_alteracao(obj)
+
+    def _assinala_alteracao(self, obj):
+        """Qualquer escrita do Model conta como alteração de pontos.
+
+        Marca ``PontosAlterados`` e alerta para a reconstrução das
+        superfícies que existem e usam este levantamento; a TIN limpa o
+        flag ao reconstruir. A importação inicial não conta —
+        ``definir_relatorio`` repõe False no fim.
+        """
+        if "PontosAlterados" in obj.PropertiesList and not obj.PontosAlterados:
+            obj.PontosAlterados = True
+        tins = superficies_do_levantamento(obj)
+        if tins:
+            FreeCAD.Console.PrintWarning(
+                f"[Topografia] pontos alterados em '{obj.Label}': "
+                f"{len(tins)} superfície(s) a reconstruir no recompute\n")
+
+    def onDocumentRestored(self, obj):
+        # ficheiros anteriores: propriedades adicionadas depois + filhos
+        _adiciona_propriedades_pontos(obj, so_faltantes=True)
+        from .ponto import sincronizar_filhos
+
+        sincronizar_filhos(obj)
 
     def execute(self, obj):
+        if obj.Document.RecomputesFrozen:
+            return
         self._reconstruir_pontos(obj)
+        from .ponto import sincronizar_filhos
+
+        sincronizar_filhos(obj)
 
     def _reconstruir_pontos(self, obj):
         origem = obj.Geolocalizacao.Base
@@ -63,6 +104,42 @@ class Levantamento:
 
 def _chave_ordenacao(numero: str):
     return (0, int(numero)) if numero.isdigit() else (1, numero)
+
+
+def _adiciona_propriedades_pontos(obj, so_faltantes: bool = False) -> None:
+    """Propriedades auxiliares do Levantamento (usadas na criação e na
+    migração de ficheiros antigos, com ``so_faltantes``)."""
+    if not so_faltantes or "GrupoPontos" not in obj.PropertiesList:
+        obj.addProperty(
+            "App::PropertyString", "GrupoPontos", "Pontos",
+            "Nome interno da pasta \"Points\" dos objectos Ponto"
+        ).GrupoPontos = ""
+        obj.setPropertyStatus("GrupoPontos", ["Hidden", "ReadOnly"])
+    if not so_faltantes or "GrupoPolilinhas" not in obj.PropertiesList:
+        obj.addProperty(
+            "App::PropertyString", "GrupoPolilinhas", "Pontos",
+            "Nome interno da pasta \"Polylines\" dos objectos Polilinha"
+        ).GrupoPolilinhas = ""
+        obj.setPropertyStatus("GrupoPolilinhas", ["Hidden", "ReadOnly"])
+    if not so_faltantes or "PontosAlterados" not in obj.PropertiesList:
+        obj.addProperty(
+            "App::PropertyBool", "PontosAlterados", "Pontos",
+            "True quando os pontos ou as suas propriedades mudaram desde "
+            "a última reconstrução das superfícies (TIN) que usam este "
+            "levantamento"
+        ).PontosAlterados = False
+
+
+def superficies_do_levantamento(lev):
+    """TINs do documento que usam este levantamento (alerta de reconstrução)."""
+    nome = lev.Name
+    saida = []
+    for o in lev.Document.Objects:
+        if getattr(getattr(o, "Proxy", None), "Type", "") != "Topografia::TIN":
+            continue
+        if any(l.Name == nome for l in (getattr(o, "Levantamentos", None) or [])):
+            saida.append(o)
+    return saida
 
 
 def definir_relatorio(obj, relatorio: RelatorioImportacao) -> None:
@@ -85,6 +162,7 @@ def definir_relatorio(obj, relatorio: RelatorioImportacao) -> None:
     contagens = relatorio.codigos
     obj.ResumoCodigos = "; ".join(f"{c}={n}" for c, n in sorted(contagens.items()))
     obj.Model = model
+    obj.PontosAlterados = False  # a importação inicial não é alteração
 
 
 def pontos_ordenados(pontos):
@@ -103,9 +181,56 @@ def importar(caminho: str, doc=None, nome: str = "Levantamento", **kwargs):
     return obj, relatorio
 
 
-def polilinha_de_codigo(obj, codigo: str):
+def polilinha_de_codigo(obj, codigo: str, sem_corte: bool = False):
     """Devolve a polilinha absoluta (lista de E,N,Z) dos pontos de um código,
-    ordenada por número de ponto — a base das breaklines automáticas."""
-    pontos = [p for p in obj.Model.values() if p["Codigo"].upper() == codigo.upper()]
+    ordenada por número de ponto — a base das breaklines automáticas.
+
+    Com ``sem_corte=True`` os pontos de corte (``Corte=True``) ficam de
+    fora (superfície recalculada com ``IgnorarCorte``)."""
+    pontos = [p for p in obj.Model.values()
+              if p["Codigo"].upper() == codigo.upper()
+              and not (sem_corte and p.get("Corte"))]
     pontos.sort(key=lambda p: _chave_ordenacao(p["Numero"]))
     return [(p["E"], p["N"], p["Z"]) for p in pontos]
+
+
+def apagar_chaves(obj, chaves) -> int:
+    """Remove as chaves indicadas do ``Model``; devolve o nº de pontos removidos.
+
+    A atribuição do dict editado dispara ``onChanged`` (regeneração dos
+    ``Points``); a TIN/curvas a jusante recomputam por si. Chaves
+    inexistentes são ignoradas em silêncio.
+    """
+    a_remover = set(chaves)
+    if not a_remover:
+        return 0
+    modelo = {k: dict(p) for k, p in obj.Model.items()
+              if k not in a_remover}
+    removidos = len(obj.Model) - len(modelo)
+    if removidos:
+        obj.Model = modelo
+    return removidos
+
+
+def definir_prioridade(obj, chaves, valor: int) -> int:
+    """Define ``Prioridade`` (0-9) nos pontos indicados; devolve o nº mudado.
+
+    Campo opcional do dict do ``Model`` (retrocompatível: lido com ``.get``).
+    Prioridade >= 5 isenta os triângulos incidentes do filtro ArestaMaxima
+    e ganha o desempate de vértices coincidentes (ver ``triangulacao``).
+    """
+    alvo = set(chaves)
+    if not alvo:
+        return 0
+    modelo = {k: (dict(p) if (k in alvo
+                              and int(p.get("Prioridade", 0) or 0) != valor)
+                  else p)
+              for k, p in obj.Model.items()}
+    mudados = 0
+    for k in alvo:
+        if k in modelo:
+            modelo[k]["Prioridade"] = int(valor)
+            mudados += 1
+    if mudados:
+        obj.Model = modelo  # dispara a regeneração a jusante
+    return mudados

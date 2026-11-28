@@ -107,3 +107,14 @@ def test_mapeamento_forcado_por_indices(tmp_path):
     rel = le_pontos(f, mapeamento={"x": 2, "y": 3, "z": 4})
     assert rel.pontos[0].x == 10.0
     assert rel.pontos[0].z == 30.0
+
+
+def test_cabecalho_pnezd_mapeia_nativo(dados):
+    """Cabeçalho P,N,E,Z,D (exportação clássica de estação total)."""
+    rel = le_pontos(str(dados / "levantamento_pnezd.csv"))
+    assert rel.rejeitadas == []
+    assert len(rel.pontos) == 20
+    assert rel.mapeamento == {"numero": 0, "y": 1, "x": 2, "z": 3, "codigo": 4}
+    assert rel.pontos[0].codigo == "EIXO"
+    assert rel.pontos[9].codigo == "BERMA_ESQ"
+    assert rel.pontos[9].y == 3.854 and rel.pontos[9].x == -1.071

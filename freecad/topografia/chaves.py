@@ -10,6 +10,8 @@ import fnmatch
 
 CHAVES_PREDEFINIDAS = {
     "EIX*": {"grupo": "Eixo", "cor": (1.0, 0.0, 0.0), "breakline": True},
+    "BERMA*": {"grupo": "Plataforma", "cor": (0.8, 0.6, 0.1), "breakline": True},
+    "LANCIL*": {"grupo": "Plataforma", "cor": (0.75, 0.55, 0.3), "breakline": True},
     "EP*": {"grupo": "Pavimento", "cor": (0.9, 0.9, 0.2), "breakline": True},
     "LE*": {"grupo": "Linha de água", "cor": (0.2, 0.5, 1.0), "breakline": True},
     "TAL*": {"grupo": "Talude", "cor": (0.6, 0.4, 0.1), "breakline": True},

@@ -9,7 +9,7 @@ import FreeCAD as App
 
 from .. import chaves
 from ..i18n import tr
-from . import Painel
+from . import Painel, em_scroll
 
 
 def codigos_dos(levantamentos):
@@ -27,6 +27,12 @@ def _levantamentos_do_documento(doc):
     return [o for o in doc.Objects
             if getattr(getattr(o, "Proxy", None), "Type", "") ==
             "Topografia::Levantamento"]
+
+
+def _breaklines_do_documento(doc):
+    return [o for o in doc.Objects
+            if getattr(getattr(o, "Proxy", None), "Type", "") ==
+            "Topografia::Breaklines"]
 
 
 class PainelTIN(Painel):
@@ -66,6 +72,20 @@ class PainelTIN(Painel):
         topo.addWidget(grupo_inquiridos)
         topo.addWidget(grupo_breaklines)
 
+        # breaklines desenhadas (R5): objectos Topografia::Breaklines
+        grupo_desenhadas = QtWidgets.QGroupBox(tr("Drawn breaklines"))
+        coluna_desenhadas = QtWidgets.QVBoxLayout(grupo_desenhadas)
+        self.lista_breaklines = QtWidgets.QListWidget()
+        for obj in _breaklines_do_documento(self.doc):
+            item = QtWidgets.QListWidgetItem(
+                f"{obj.Label} ({len(obj.Polilinhas)})")
+            item.setData(QtCore.Qt.UserRole, obj.Name)
+            item.setFlags(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsUserCheckable)
+            item.setCheckState(QtCore.Qt.Unchecked)
+            self.lista_breaklines.addItem(item)
+        coluna_desenhadas.addWidget(self.lista_breaklines)
+        raiz.addWidget(grupo_desenhadas)
+
         parametros = QtWidgets.QFormLayout()
         self.campo_densificacao = QtWidgets.QDoubleSpinBox()
         self.campo_densificacao.setRange(0.0, 1000.0)
@@ -82,7 +102,7 @@ class PainelTIN(Painel):
 
         raiz.addLayout(topo)
         raiz.addLayout(parametros)
-        return widget
+        return em_scroll(widget)
 
     def _ligar_sinais(self):
         self.lista.itemChanged.connect(lambda _item: self._actualiza_codigos())
@@ -133,6 +153,16 @@ class PainelTIN(Painel):
             self.grelha_codigos.addWidget(caixa, i // 3, i % 3)
 
     # --------------------------------------------------------------- acção
+    def _breaklines_marcadas(self):
+        from PySide import QtCore
+
+        marcadas = []
+        for i in range(self.lista_breaklines.count()):
+            item = self.lista_breaklines.item(i)
+            if item.checkState() == QtCore.Qt.Checked:
+                marcadas.append(self.doc.getObject(item.data(0x0100)))
+        return marcadas
+
     def accept(self):
         marcados = self._levantamentos_marcados()
         if not marcados:
@@ -145,6 +175,7 @@ class PainelTIN(Painel):
         TIN(obj)
         obj.Levantamentos = marcados
         obj.CodigosBreakline = codigos
+        obj.Breaklines = self._breaklines_marcadas()
         obj.Densificacao = self.campo_densificacao.value()
         obj.ArestaMaxima = self.campo_aresta.value()
         self.doc.recompute()
@@ -152,7 +183,7 @@ class PainelTIN(Painel):
         import FreeCADGui as Gui
         Gui.Control.closeDialog()
         try:
-            Gui.SendMsgToActiveView("ViewFit")
+            Gui.ActiveDocument.ActiveView.fitAll()  # SendMsgToActiveView deprecado em 26.3
         except Exception:
             pass  # headless: sem vista activa
         return True
