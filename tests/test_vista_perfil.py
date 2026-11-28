@@ -118,7 +118,7 @@ def cena(doc, dados):
 
 
 def _filhos(vista):
-    return list(vista.Filhos or [])
+    return list(vista.Group or [])
 
 
 def _por_chave(vista):
@@ -239,7 +239,10 @@ def test_migracao_grupo_antigo_sai(doc, cena):
 def test_migracao_reacrescenta_propriedade_faltante(doc, cena):
     vista = criar_vista(doc, cena)
     doc.recompute()
-    vista.removeProperty("Filhos")
-    assert "Filhos" not in vista.PropertiesList
+    filhos = list(vista.Group)
+    vista.removeProperty("Group")
+    assert "Group" not in vista.PropertiesList
     vista.Proxy.onDocumentRestored(vista)
-    assert vista.Filhos == []
+    assert vista.Group == []          # reposta vazia (o recompute repovoa)
+    doc.recompute()
+    assert len(vista.Group) == len(filhos)

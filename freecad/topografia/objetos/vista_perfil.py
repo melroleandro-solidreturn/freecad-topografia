@@ -21,7 +21,6 @@ import datetime
 import math
 
 import FreeCAD as App
-import Part
 
 from ..i18n import tr
 from ..perfis import limites
@@ -349,10 +348,10 @@ class VistaPerfil:
         ).Posicao = App.Vector(0, -500, 0)
 
         obj.addProperty(
-            "App::PropertyLinkList", "Filhos", "Saídas",
-            "Draft Lines/Texts da grelha — filhos do objecto"
-        ).Filhos = []
-        obj.setPropertyStatus("Filhos", "Hidden")
+            "App::PropertyLinkList", "Group", "Saídas",
+            "Draft Lines/Texts da grelha — filhos do objecto "
+            "(a propriedade Group nativa aninha-os na árvore)"
+        ).Group = []
 
         obj.addProperty(
             "App::PropertyString", "Resumo", "Saídas",
@@ -367,13 +366,18 @@ class VistaPerfil:
 
     def onDocumentRestored(self, obj):
         self.Type = "Topografia::VistaPerfil"
-        # migração: Filhos/ComprimentoMinimoRotulo são posteriores
-        if "Filhos" not in obj.PropertiesList:
+        # migração: «Filhos» (v0.4.0 inicial) passa para o Group nativo
+        if "Group" not in obj.PropertiesList:
             obj.addProperty(
-                "App::PropertyLinkList", "Filhos", "Saídas",
-                "Draft Lines/Texts da grelha — filhos do objecto"
-            ).Filhos = []
-            obj.setPropertyStatus("Filhos", "Hidden")
+                "App::PropertyLinkList", "Group", "Saídas",
+                "Draft Lines/Texts da grelha — filhos do objecto "
+                "(a propriedade Group nativa aninha-os na árvore)"
+            ).Group = list(getattr(obj, "Filhos", None) or [])
+        if "Filhos" in obj.PropertiesList:
+            try:
+                obj.removeProperty("Filhos")
+            except Exception:
+                pass
         if "ComprimentoMinimoRotulo" not in obj.PropertiesList:
             obj.addProperty(
                 "App::PropertyFloat", "ComprimentoMinimoRotulo", "Folha",
@@ -402,7 +406,6 @@ class VistaPerfil:
         if folha is None:
             self._sincroniza_filhos(obj, {}, {}, v)
             self._remove_grupo_antigo(obj)
-            obj.Shape = Part.Shape()
             obj.Resumo = "sem perfil"
             return
 
@@ -460,7 +463,7 @@ class VistaPerfil:
         textos.update(t_escala)
         textos.update(t_titulo)
 
-        obj.Shape = Part.Shape()          # a grelha vive nos filhos Draft
+        # a grelha vive nos filhos Draft (Group) — o objecto é o contentor
         self._sincroniza_filhos(obj, linhas, textos, v)
         self._remove_grupo_antigo(obj)
         obj.Resumo = (f"folha {folha['largura']:.1f}×{folha['altura']:.1f} · "
@@ -472,9 +475,14 @@ class VistaPerfil:
 
     # ---------------------------------------------------------------- filhos
     def _sincroniza_filhos(self, obj, linhas, textos, v):
-        """Bookkeeping idempotente dos filhos (Draft Lines/Texts) por
-        Label: remove stalados, actualiza in place, cria os que faltam.
-        Uma falha aqui avisa na consola mas nunca derruba o objecto."""
+        """Sincroniza os filhos (Draft Lines/Texts) com a folha desejada.
+
+        Com o ``Group`` nativo os filhos aninham na árvore SEM a
+        maquinaria de ``claimChildren`` — que desmontava o grafo Coin
+        ao mutar filhos (erros ``SoGroup::removeChild`` e folhas que
+        deixavam de renderizar, verificado em GUI offscreen). Sync
+        mínimo: remove os stalados, actualiza in place, cria os que
+        faltam. Uma falha aqui avisa na consola mas nunca derruba."""
         try:
             self._sincroniza_filhos_nucleo(obj, linhas, textos, v)
         except Exception as exc:  # noqa: BLE001 — cosmético
@@ -485,7 +493,7 @@ class VistaPerfil:
         import Draft
 
         doc = obj.Document
-        existentes = {f.Label: f for f in (obj.Filhos or [])}
+        existentes = {f.Label: f for f in (obj.Group or [])}
         for chave in list(existentes):                 # stalados fora
             if chave not in linhas and chave not in textos:
                 alvo = existentes.pop(chave)
@@ -511,18 +519,16 @@ class VistaPerfil:
                 vo = getattr(texto, "ViewObject", None)
                 if vo is not None:
                     try:
-                        vo.FontSize = 6.0            # mm, à escala da folha
+                        vo.FontSize = 6.0
                         vo.Justification = "Center"
                     except Exception:
                         pass
             texto.Text = [texto_str]
-            if graus is None:
-                texto.Placement = App.Placement(colocacao, App.Rotation())
-            else:                    # rótulo inclinado no plano da folha
-                texto.Placement = App.Placement(
-                    colocacao, App.Rotation(App.Vector(0, 0, 1), graus))
+            rotacao = (App.Rotation(App.Vector(0, 0, 1), graus)
+                       if graus is not None else App.Rotation())
+            texto.Placement = App.Placement(colocacao, rotacao)
             mantidos.append(texto)
-        obj.Filhos = mantidos
+        obj.Group = mantidos
 
     def _remove_grupo_antigo(self, obj):
         """Migração ≤ v0.3.0: as etiquetas viviam num grupo à parte."""
@@ -539,12 +545,12 @@ class VistaPerfil:
 def limpar(obj) -> None:
     """Apaga os filhos (e o grupo antigo) — delete em cascata."""
     doc = obj.Document
-    for filho in list(getattr(obj, "Filhos", None) or []):
+    for filho in list(getattr(obj, "Group", None) or []):
         try:
             doc.removeObject(filho.Name)
         except Exception:
             pass
-    obj.Filhos = []
+    obj.Group = []
     grupo = doc.getObject(_nome_grupo(obj))
     if grupo is not None:
         for texto in list(grupo.Group):
@@ -555,7 +561,7 @@ def limpar(obj) -> None:
 
 def criar_vista(doc, perfil, escala=1.0, exagero=10, posicao=None):
     """Cria a VistaPerfil ligada ao Perfil (escala 1:N; 1 = tamanho real)."""
-    obj = doc.addObject("Part::FeaturePython", "VistaPerfil")
+    obj = doc.addObject("App::FeaturePython", "VistaPerfil")
     VistaPerfil(obj)
     obj.Perfil = perfil
     obj.EscalaHorizontal = float(escala)

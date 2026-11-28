@@ -423,7 +423,9 @@ class ViewProviderPerfil:
 
 class ViewProviderVistaPerfil:
     """VP da VistaPerfil: folha deitada no plano XY cujos traços e
-    rótulos são FILHOS Draft (aninhados na árvore; o delete arrasta-os)."""
+    rótulos são FILHOS Draft no ``Group`` nativo (a árvore aninha-os
+    sem claimChildren — que desmontava o grafo Coin ao mutá-los; o
+    delete continua em cascata)."""
 
     def __init__(self, vobj):
         vobj.Proxy = self
@@ -444,12 +446,6 @@ class ViewProviderVistaPerfil:
         return os.path.join(
             os.path.dirname(os.path.dirname(__file__)),
             "resources", "icons", "perfil.svg")
-
-    def claimChildren(self):
-        obj = getattr(self, "Object", None)
-        if obj is None:
-            return []
-        return list(getattr(obj, "Filhos", None) or [])
 
     def onDelete(self, vobj, subElements):
         # os filhos Draft são filhos de dados: saem com a folha
