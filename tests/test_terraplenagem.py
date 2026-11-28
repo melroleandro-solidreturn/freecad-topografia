@@ -9,7 +9,9 @@ import pytest
 from freecad.topografia.triangulacao import triangula
 from freecad.topografia.terraplenagem import (
     SECCAO_PREDEFINIDA,
+    interp_z,
     mass_haul,
+    preparar_tin,
     seccao_terraplenagem,
     volumes_areas_medias,
 )
@@ -163,3 +165,55 @@ def test_mass_haul_ponto_de_balanceamento():
     # sobe 200, desce 200: termina equilibrado
     assert mh["curva"][-1]["cumulativo"] == pytest.approx(0.0, abs=1e-9)
     assert any(abs(p - 80.0) < 1e-6 for p in mh["pontos_balanceamento"])
+
+
+# ------------------------------------------- índice espacial ≡ brute force
+def _tin_ondulada():
+    """Terreno com relevo (corte e aterro na mesma secção) e bordos."""
+    pontos = [(x, y, 2.0 + 1.5 * math.sin(x / 9.0) + 1.0 * math.cos(y / 5.0))
+              for x in range(-30, 131, 6) for y in range(-18, 19, 6)]
+    return triangula(pontos)
+
+
+def test_preparar_tin_idempotente():
+    tin = _tin_ondulada()
+    indice = preparar_tin(tin)
+    assert "grade" in indice
+    assert preparar_tin(indice) is indice
+
+
+def test_preparar_tin_vazia_nao_rebenta():
+    vazia = {"vertices": [], "triangulos": []}
+    assert preparar_tin(vazia) is vazia
+    res = seccao_terraplenagem(vazia, 0.0, 0.0, 0.0, 2.0, PARAMS_ANALITICO)
+    assert res["a_corte"] == 0.0 and res["a_aterro"] == 0.0
+
+
+@pytest.mark.parametrize("direcao", [0.0, 30.0, 90.0])
+def test_seccao_com_indice_igual_ao_brute_force(direcao):
+    """Mesma secção sobre a TIN crua e sobre o índice: resultado idêntico
+    (incl. estações junto ao bordo da TIN, onde há consultas fora do
+    domínio e o ramo «sem encontro de talude»)."""
+    tin = _tin_ondulada()
+    indice = preparar_tin(tin)
+    for s in (-25.0, 0.0, 40.0, 77.0, 120.0, 128.0):
+        for z_eixo in (0.5, 2.0, 6.0):
+            a = seccao_terraplenagem(tin, s, 0.0, direcao, z_eixo)
+            b = seccao_terraplenagem(indice, s, 0.0, direcao, z_eixo)
+            for chave in ("a_corte", "a_aterro", "a_pavimento",
+                          "dia_esquerdo", "dia_direito"):
+                assert a[chave] == pytest.approx(b[chave], abs=1e-9), (s, chave)
+
+
+def test_interp_z_indice_igual_interp_z_na_terraplenagem():
+    from freecad.topografia.terraplenagem import _z
+    tin = _tin_ondulada()
+    indice = preparar_tin(tin)
+    for x in (-35.0, -30.0, 0.3, 61.7, 130.0, 140.0):
+        for y in (-20.0, -18.0, 0.0, 7.7, 18.0):
+            esperado = interp_z(tin, x, y)
+            obtido = _z(indice, x, y)
+            if esperado is None:
+                assert obtido is None
+            else:
+                assert obtido == pytest.approx(esperado, abs=1e-9)

@@ -68,7 +68,7 @@ class Terraplenagem:
 
         modelo_al = to_alignment_model(obj.Alinhamento)
         modelo_pf = to_profile_model(obj.Perfil)
-        modelo_tin = obj.TIN.ModeloTIN
+        modelo_tin = motor.preparar_tin(obj.TIN.ModeloTIN)   # índice 1× por recompute
         params = dict(motor.SECCAO_PREDEFINIDA)
         params.update(obj.Parametros or {})
 
